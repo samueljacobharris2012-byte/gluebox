@@ -4951,12 +4951,12 @@ function lapPcSelMove(){const A=LAP.selA;if(!A)return;const r=lapPcCaret(LAP.cur
 function lapPcHit(px,py){const cr=$('lapcv').getBoundingClientRect();const cx=cr.left+px/LW*cr.width,cy=cr.top+py/LH*cr.height;const P=$('lappanel');P.classList.add('pchit');const el=document.elementFromPoint(cx,cy);P.classList.remove('pchit');return el;}
 function lapDraw(){const x=$('lapcv').getContext('2d');x.setTransform(1,0,0,1,0,0);const a=APP[LAP.app]||APP.home;try{a.draw(x);}catch(e){console.warn('laptop draw',e);}x.setTransform(1,0,0,1,0,0);if(LAP.pc&&!LAP.noMouse&&!$('lappanel').hidden&&!lsAiming())lapPcCursor(x);}
 /* ---- laptop game music: a little generated chiptune for each game ---- */
-const LMUS_ST={arcade:[150,60,'maj','square','triangle',2],td:[118,57,'min','square','triangle',1],plat:[140,62,'maj','square','triangle',2],box:[92,57,'pent','triangle','sine',0],mines:[100,55,'min','triangle','sine',0],meteor:[160,52,'min','sawtooth','square',3],golf:[98,65,'maj','triangle','sine',0],fps:[128,45,'min','sawtooth','sawtooth',3],pong2:[132,60,'pent','square','triangle',2],c4:[108,60,'maj','triangle','triangle',1],gcan:[88,64,'pent','sine','sine',0],tron:[124,50,'min','sawtooth','square',3],race:[150,62,'maj','square','triangle',2],sli:[116,57,'pent','square','triangle',1],truck:[146,52,'min','sawtooth','square',3],sky:[112,60,'maj','triangle','sine',1],bz:[154,50,'min','square','sawtooth',3],gduo:[104,62,'maj','triangle','sine',1],tank:[126,48,'min','square','triangle',2]};
-const LMUS_SC={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],pent:[0,2,4,7,9]};
+const LMUS_ST={arcade:[150,60,'maj','square','triangle',2],td:[118,57,'min','square','triangle',1],plat:[140,62,'maj','square','triangle',2],box:[92,57,'pent','triangle','sine',0],mines:[100,55,'min','triangle','sine',0],meteor:[160,52,'min','sawtooth','square',3],golf:[98,65,'maj','triangle','sine',0],fps:[76,40,'dark','sine','sawtooth',4],pong2:[132,60,'pent','square','triangle',2],c4:[108,60,'maj','triangle','triangle',1],gcan:[88,64,'pent','sine','sine',0],tron:[124,50,'min','sawtooth','square',3],race:[150,62,'maj','square','triangle',2],sli:[116,57,'pent','square','triangle',1],truck:[146,52,'min','sawtooth','square',3],sky:[112,60,'maj','triangle','sine',1],bz:[154,50,'min','square','sawtooth',3],gduo:[104,62,'maj','triangle','sine',1],tank:[126,48,'min','square','triangle',2]};
+const LMUS_SC={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],pent:[0,2,4,7,9],dark:[0,1,3,5,6,8,10]};
 const LM={on:lld('music',true),id:null,next:0,step:0,g:null,song:null,tgt:-1};
 function lmToggle(){LM.on=!LM.on;lsv('music',LM.on);const b=$('lapmus');if(b)b.textContent=LM.on?'Music: On':'Music: Off';sfx('ui',.4);}
 function lmSong(id){const [bpm,root,sc,lw,bw,lvl]=LMUS_ST[id];let h=0;for(const c of id)h=(h*131+c.charCodeAt(0))>>>0;const R=lrng(h+7);const S=LMUS_SC[sc],n=S.length;
-  const PR=n===5?[[0,3,4,2],[0,2,3,1],[4,3,0,0]]:sc==='min'?[[0,5,2,6],[0,3,4,0],[0,6,5,4],[0,5,3,4]]:[[0,4,5,3],[0,5,3,4],[0,3,4,4],[5,3,0,4]];const prog=PR[Math.floor(R()*PR.length)];
+  const PR=sc==='dark'?[[0,0,1,0],[0,1,0,4],[0,4,1,0]]:n===5?[[0,3,4,2],[0,2,3,1],[4,3,0,0]]:sc==='min'?[[0,5,2,6],[0,3,4,0],[0,6,5,4],[0,5,3,4]]:[[0,4,5,3],[0,5,3,4],[0,3,4,4],[5,3,0,4]];const prog=PR[Math.floor(R()*PR.length)];
   const deg=d=>root+12*Math.floor(d/n)+S[((d%n)+n)%n];
   const mel=[];for(let v=0;v<2;v++){const bars=[];let cur=prog[0]+n;for(let b=0;b<4;b++){const st=[];for(let k=0;k<8;k++){if(R()<(lvl?0.18:0.35)&&k){st.push(null);continue;}const tgt=prog[b]+n+[0,2,4][Math.floor(R()*3)]*(n===5?1:1);cur=k===0?tgt:cur+Math.round((R()-.5)*3);if(Math.abs(cur-tgt)>4)cur=tgt;cur=Math.max(n-2,Math.min(n*2+4,cur));st.push(cur);}bars.push(st);}mel.push(bars);}
   return {bpm,root,lw,bw,lvl,prog,deg,mel,n};}
@@ -4964,7 +4964,15 @@ function lmTone(f,t,d,type,v){const o=AC.createOscillator(),g=AC.createGain();o.
 function lmNoise(t,d,v,hp,f){const s=AC.createBufferSource();s.buffer=noiseBuf;const fl=AC.createBiquadFilter();fl.type=hp?'highpass':'bandpass';fl.frequency.value=f;const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl).connect(g).connect(LM.g);s.start(t,Math.random()*1.5);s.stop(t+d+.02);}
 function lmKick(t,v){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(LM.g);o.start(t);o.stop(t+.25);}
 const mf=m=>440*Math.pow(2,(m-69)/12);
-function lmPlay(S,st,t,sd){const s=st%64,loop=Math.floor(st/64)%2,bar=s>>4,p=s%16,L=S.lvl;const ch=S.prog[bar];
+/* dark zombie track: low droning pad, heartbeat, dissonant stabs, eerie detuned bells */
+function lmPad(f,t,d,type,v,cut){const o=AC.createOscillator(),fl=AC.createBiquadFilter(),g=AC.createGain();o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=cut;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+d*.35);g.gain.setTargetAtTime(0,t+d*.75,d*.2);o.connect(fl).connect(g).connect(LM.g);o.start(t);o.stop(t+d*1.6);}
+function lmDark(S,st,t,sd){const s=st%64,loop=Math.floor(st/64)%2,bar=s>>4,p=s%16;const ch=S.prog[bar],r=S.root;
+  if(p===0){lmPad(mf(r-12+S.deg(ch)-S.deg(0)),t,sd*16,'sawtooth',.11,380);lmPad(mf(r-12+S.deg(ch)-S.deg(0)+.12),t,sd*16,'sawtooth',.08,300);lmPad(mf(r-6),t,sd*16,'triangle',.05,600);}
+  if(p===0||p===3)lmKick(t,p?.28:.42);if(p===8&&bar%2)lmNoise(t,.9,.05,false,240);
+  if(bar===3&&p===12){lmPad(mf(r+12),t,sd*4,'square',.05,900);lmPad(mf(r+13),t,sd*4,'square',.05,900);}
+  if(p%4===2){const m=S.mel[loop][bar][p>>1];if(m!=null&&(p+bar)%3){const f=mf(S.deg(m)+r-S.deg(0)+12);lmTone(f,t,sd*7,'sine',.05);lmTone(f*1.006,t+.02,sd*7,'sine',.035);}}
+  if(bar===2&&p===14&&loop)lmNoise(t,.5,.03,true,5200);}
+function lmPlay(S,st,t,sd){if(S.lvl===4)return lmDark(S,st,t,sd);const s=st%64,loop=Math.floor(st/64)%2,bar=s>>4,p=s%16,L=S.lvl;const ch=S.prog[bar];
   if(L===0){if(p===0)for(const k of [0,2,4])lmTone(mf(S.deg(ch+k)),t,sd*15,'sine',.05);if(p%4===0)lmNoise(t,.04,.05,true,7000);if(p===0)lmKick(t,.25);}
   else{if(p%2===0)lmNoise(t,.035,L>=2?.09:.06,true,8000);if(L>=2&&p%2===1)lmNoise(t,.02,.04,true,9000);
     if(p===0||p===8||(L===3&&(p===3||p===10)))lmKick(t,.55);if(p===4||p===12)lmNoise(t,.12,.22,false,1800);}
@@ -8341,7 +8349,7 @@ function idCss(id){return `hsl(${hue(id)},70%,70%)`;}
 async function sbClient(){if(NET.sb)return NET.sb;const m=await import(SB_LIB);NET.sb=m.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},worker:true,heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});return NET.sb;}
 async function freshChannel(name,opts){const sb=await sbClient();try{for(const c of (sb.getChannels?sb.getChannels():[]))if(c.topic==='realtime:'+name||c.subTopic===name)await sb.removeChannel(c);}catch(e){console.warn(e);}return sb.channel(name,opts);}
 function subscribeCh(ch){return new Promise((res,rej)=>{let done=false;const to=setTimeout(()=>{if(!done){done=true;rej(new Error('timeout'));}},10000);ch.subscribe((st,err)=>{const tn=String(ch.topic||'').replace('realtime:','').replace(/^gw-/,'').slice(0,22);if(st!=='SUBSCRIBED'||!done||ch._gwErr)netLog(`${tn}: ${st}${st==='SUBSCRIBED'&&ch._gwErr?' again (reconnected)':''}${err?' '+(err.message||err):''}`);ch._gwErr=st!=='SUBSCRIBED';if(done)return;if(st==='SUBSCRIBED'){done=true;clearTimeout(to);res(ch);}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){done=true;clearTimeout(to);rej(new Error(st));}});});}
-const GAME_VERSION='420';const UPDATE_NAME='The Random Fun Update';
+const GAME_VERSION='421';const UPDATE_NAME='The Random Fun Update';
 const NETLOG=[];function netLog(m){const t=new Date();NETLOG.push(`${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')} ${m}`);if(NETLOG.length>14)NETLOG.shift();for(const id of ['netlog','netlog2']){const el=document.getElementById(id);if(el)el.textContent=NETLOG.join('\n');}}
 function bsend0(ch,ev,payload){if(!ch)return;try{const r=ch.send({type:'broadcast',event:ev,payload});if(r&&r.then)r.then(res=>{if(res&&res!=='ok'&&ev!=='s'&&ev!=='st')netLog(`send ${ev} → ${res}`);}).catch(e=>netLog(`send ${ev} failed ${e&&e.message||e}`));}catch(e){netLog(`send ${ev} threw ${e&&e.message||e}`);}}
 let CK_SEQ=0;
