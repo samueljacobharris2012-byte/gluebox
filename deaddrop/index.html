@@ -3378,7 +3378,8 @@ setInterval(()=>{if(NET.on&&!SB.on){hostTick();sendState()}},500);SB._x={P,NET,B
   const back=document.createElement('button');back.id='ddLockerBack';back.textContent='Done';document.body.appendChild(back);
   const S0=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
   const item=(id,t,s)=>`<button class="dd-item" id="${id}">${t}${s?`<small>${s}</small>`:''}</button>`;
-  function view(v){if(!kit&&window.makeGunKit)kit=window.makeGunKit();gm.style.display='';document.body.classList.remove('dd-locker');camera.setViewOffset&&setOffset(true);
+  function showcase(){$s('ui').style.display='none';document.querySelectorAll('#ui details.part[open]').forEach(d=>d.open=false);$('bBody').onclick();spin=true;$('bSpin').classList.add('on');const idle=[...document.querySelectorAll('#anims button')].find(b=>b.textContent==='Idle');if(idle&&!idle.classList.contains('on'))idle.click()}
+  function view(v){if(!kit&&window.makeGunKit)kit=window.makeGunKit();if(!SB.on)showcase();gm.style.display='';document.body.classList.remove('dd-locker');camera.setViewOffset&&setOffset(true);
     if(v==='main')gm.innerHTML=`<div class="dd-col"><h1 class="dd-title">DEAD<br><span>DROP</span></h1><div class="dd-sub">Backstreets · Rounds · Online</div>
       ${item('gmOnline','Play online','public server')}${item('gmPractice','Practice','offline')}${item('gmLocker','Locker','your look')}${item('gmLoadout','Loadout','weapons')}${item('gmControls','Controls','')}
       <div class="dd-name"><label>NAME</label><input id="gmName" maxlength="16" placeholder="Pick a name" value="${esc(S0('pm-name'))}"></div><div class="dd-msg" id="gmMsg"></div></div><div class="dd-foot">${NET.on?'Connected':'Offline'}</div>`;
