@@ -263,8 +263,8 @@ const gp=new THREE.Mesh(new THREE.PlaneGeometry(.72,.18),new THREE.MeshBasicMate
 const swG=new THREE.Group();swG.position.set(-.42,.68,-.2);swG.rotation.x=-1.05;truck.add(swG);tube(V(0,-.3,0),V(0,0,0),.025,blackT,swG);
 const steerW=new THREE.Group();swG.add(steerW);const rimW=new THREE.Mesh(new THREE.TorusGeometry(.19,.022,8,28),C('#151515',{roughness:.7}));steerW.add(rimW);for(const a of[0,Math.PI*2/3,Math.PI*4/3]){const sp=new THREE.Mesh(new THREE.BoxGeometry(.03,.17,.012),steelT);sp.geometry.translate(0,.09,0);sp.rotation.z=a+Math.PI;steerW.add(sp)}
 const hubW=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.04,14),blackT);hubW.rotation.x=Math.PI/2;steerW.add(hubW);
-const gloveM=C('#5a4a36',{roughness:.9});for(const s of[-1,1]){const h=new THREE.Group();h.position.set(s*.18,.07,.02);h.rotation.z=-s*.35;steerW.add(h);tb(.07,.09,.06,gloveM,0,0,0,{p:h});for(let k=0;k<4;k++)tb(.016,.06,.022,gloveM,-s*.01,.03-k*.02,-.035,{p:h,rz:s*.2});
-  const arm=new THREE.Mesh(new THREE.CylinderGeometry(.028,.036,.32,10),C('#2a3a4a',{roughness:.9}));arm.geometry.translate(0,-.16,0);arm.position.set(s*.01,-.04,.02);arm.rotation.set(.25,0,s*.75);h.add(arm)}
+const gloveM=C('#5a4a36',{roughness:.9});const driverArms=[];for(const s of[-1,1]){const h=new THREE.Group();h.position.set(s*.18,.07,.02);h.rotation.z=-s*.35;steerW.add(h);tb(.07,.09,.06,gloveM,0,0,0,{p:h});for(let k=0;k<4;k++)tb(.016,.06,.022,gloveM,-s*.01,.03-k*.02,-.035,{p:h,rz:s*.2});
+  const arm=new THREE.Mesh(new THREE.CylinderGeometry(.028,.036,.32,10),C('#2a3a4a',{roughness:.9}));arm.geometry.translate(0,-.16,0);arm.position.set(s*.01,-.04,.02);arm.rotation.set(.25,0,s*.75);h.add(arm);driverArms.push([arm,s])}
 tube(V(.05,.25,-.1),V(.0,.55,.0),.02,steelT);const knob=new THREE.Mesh(new THREE.SphereGeometry(.04,10,8),C('#111'));knob.position.set(0,.57,0);truck.add(knob);
 tb(.2,.06,.1,C('#2a2a2a'),0,.66,-.6);const rvm=new THREE.Mesh(new THREE.PlaneGeometry(.22,.07),C('#9ab4c4',{metalness:.2,roughness:.1}));rvm.position.set(0,1.2,-.68);rvm.rotation.y=Math.PI;truck.add(rvm);
 // wheels
@@ -336,7 +336,7 @@ function collide(){const p=car.p;const cx=Math.floor(p.x/OC),cz=Math.floor(p.z/O
   if(hit>3){thud(Math.min(1,hit/15));shake=Math.min(.5,hit*.03);car.w.y+=(Math.random()-.5)*.6}}
 function resetTruck(){const y=Math.max(groundY(car.p.x,car.p.z),0)+2;car.p.y=y;_fw.set(0,0,-1).applyQuaternion(car.q);const yaw=Math.atan2(-_fw.x,-_fw.z);car.q.setFromAxisAngle(V(0,1,0),yaw);car.v.set(0,0,0);car.w.set(0,0,0);beep(700,.1)}
 // ============================================================= input
-let state='menu',MODE=null,camMode=0,keys={},gear=1,shake=0,msgT=0,msgTxt='',msgSub='';
+let state='menu',MODE=null,camMode=1,rawAng=0,keys={},gear=1,shake=0,msgT=0,msgTxt='',msgSub='';
 function say(t,s,d=3){msgTxt=t;msgSub=s||'';msgT=d}
 addEventListener('contextmenu',e=>e.preventDefault());addEventListener('selectstart',e=>e.preventDefault());
 addEventListener('keydown',e=>{keys[e.code]=true;if(state!=='play'||e.repeat)return;if(e.code==='KeyC')cycleCam();if(e.code==='KeyL')toggleLights();if(e.code==='KeyR')resetTruck();if(e.code==='Escape')pause()});addEventListener('keyup',e=>keys[e.code]=false);
@@ -411,13 +411,13 @@ function drawGauges(sp,rpm){const g=gg,W=512,Hh=128;g.fillStyle='#0c0c0e';g.fill
   const a=Math.PI*.8+clamp(v/mx,0,1)*Math.PI*1.4;g.strokeStyle='#ff6a1a';g.lineWidth=4;g.beginPath();g.moveTo(cx,72);g.lineTo(cx+Math.cos(a)*46,72+Math.sin(a)*46);g.stroke();g.fillStyle='#ccc';g.font='bold 14px Arial';g.textAlign='center';g.fillText(lab,cx,112)}
   g.fillStyle='#ccc';g.font='bold 18px Arial';g.fillText('FUEL',400,40);g.fillStyle='#1a1a1a';g.fillRect(360,50,90,14);g.fillStyle='#5ad05a';g.fillRect(360,50,74,14);g.fillStyle=lightsOn?'#5aa0ff':'#223';g.beginPath();g.arc(400,95,9,0,7);g.fill();g.fillStyle=gear<0?'#ffd23a':'#5ad05a';g.font='bold 26px Arial';g.fillText(gear<0?'R':'D',470,104);gaugeT.needsUpdate=true}
 // ============================================================= loop
-let noRender=false,last=performance.now(),perf=0,upside=0,airShow=0,gaugeTm=0,camPos=V(),camInit=false;const camLook=V();
+const prevV=V(),headOff=V();let noRender=false,last=performance.now(),perf=0,upside=0,airShow=0,gaugeTm=0,camPos=V(),camInit=false;const camLook=V();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;perf+=dt;try{step(dt)}catch(err){showErr(String(err&&err.stack||err).slice(0,600))}}
 function step(dt){const play=state==='play';
   // ---- inputs
   let st=0,gas=0,brk=0;
   if(MODE==='desk'||!MODE){st=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);gas=keys.KeyW||keys.ArrowUp?1:0;brk=keys.KeyS||keys.ArrowDown?1:0;hand=!!keys.Space;horn(play&&!!keys.KeyH)}
-  else{if(MODE==='tilt'&&GY.have&&cal.q){_q.copy(cal.q).invert().multiply(GY.q);_e.setFromQuaternion(_q,'YXZ');const z=-_e.z;st=clamp((Math.abs(z)<.03?0:z-Math.sign(z)*.03)/.7,-1,1)}else st=SWS.x;gas=TB.gas?1:0;brk=TB.brk?1:0;hand=TB.hb;horn(play&&TB.horn)}
+  else{if(MODE==='tilt'&&GY.have&&cal.q){_q.copy(cal.q).invert().multiply(GY.q);_e.setFromQuaternion(_q,'YXZ');const z=-_e.z;rawAng=clamp(z,-1.6,1.6);st=clamp((Math.abs(z)<.03?0:z-Math.sign(z)*.03)/.7,-1,1)}else st=SWS.x;gas=TB.gas?1:0;brk=TB.brk?1:0;hand=TB.hb;horn(play&&TB.horn)}
   if(!play){gas=0;brk=1;horn(false)}
   _fw.set(0,0,-1).applyQuaternion(car.q);const vlong=car.v.dot(_fw);
   // brake held while nearly stopped puts it in reverse; gas puts it back in drive
@@ -438,7 +438,7 @@ function step(dt){const play=state==='play';
     if(w.contact&&play){const sp=Math.abs(wv);const sf=surfAt(mp.x,mp.z);const gy=hAt(mp.x,mp.z);const bp=_b.copy(mp).addScaledVector(_up,-(tt));
       if(sf==='mud'&&gy<.05&&sp>2&&Math.random()<.5)puff(bp,'#c8d8b8',.8,.6,V(rr(-2,2),rr(2,4),rr(-2,2)),2,.8);
       else if(sp>4&&Math.random()<(sf==='mud'?.4:sf==='road'?.05:.25))puff(bp,sf==='mud'?'#4a3a22':sf==='snow'?'#ffffff':'#b89a70',sf==='mud'?.5:1.2,sf==='mud'?.7:1.4,V(rr(-1,1),rr(.5,1.5)+(sf==='mud'?2:0),rr(-1,1)).addScaledVector(_fw,-sp*.15),sf==='mud'?1:3,sf==='mud'?.9:.35)}}
-  steerW.rotation.z=-steer*1.9;
+  steerW.rotation.z+=((MODE==='tilt'&&GY.have?-rawAng:-steer*1.9)-steerW.rotation.z)*Math.min(1,dt*20);for(const [a,s] of driverArms)a.rotation.z=s*.75-steerW.rotation.z;
   // ---- stars, race pads, gates
   if(play){for(let i=0;i<stars.length;i++){const s=stars[i];if(s.got)continue;s.m.rotation.y+=dt*2;s.m.position.y=s.y+Math.sin(perf*2+i)*.3;if(s.m.position.distanceTo(car.p)<4){s.got=true;s.m.visible=false;starGot++;chime();say('GOLD STAR '+starGot+' / 25',starGot===25?'YOU FOUND THEM ALL!':'',2.5);for(let k=0;k<12;k++)puff(s.m.position,'#ffd23a',.8,.8,V(rr(-4,4),rr(0,5),rr(-4,4)),1,.9);
       try{localStorage.setItem('ridgeline-stars',JSON.stringify(stars.map((q,j)=>q.got?j:-1).filter(j=>j>=0)))}catch(e){}}}
@@ -452,7 +452,9 @@ function step(dt){const play=state==='play';
   if(!camInit){camPos.copy(car.p).add(V(0,4,9));camInit=true}
   _fw.set(0,0,-1).applyQuaternion(car.q);const flat=_a.set(_fw.x,0,_fw.z).normalize();shake=Math.max(0,shake-dt);const sh=shake*.4+(surface==='road'?0:Math.min(.04,Math.abs(vlong)*.002));
   if(camMode===0){const want=_b.copy(car.p).addScaledVector(flat,-8.5).add(V(0,3.4,0));const gy=Math.max(hAt(want.x,want.z),0)+1.2;if(want.y<gy)want.y=gy;camPos.lerp(want,Math.min(1,dt*4));cam.position.copy(camPos);camLook.lerp(_c.copy(car.p).addScaledVector(flat,4).add(V(0,1.2,0)),Math.min(1,dt*8));cam.lookAt(camLook);cam.fov=68+clamp(Math.abs(vlong)*.4,0,12)}
-  else{const seat=camMode===1?V(-.42,1.02,.32):V(0,1.05,-1.2);cam.position.copy(seat.applyQuaternion(car.q).add(car.p));cam.quaternion.copy(car.q);cam.rotateX(camMode===1?-.12:-.05);cam.fov=camMode===1?72:70}
+  else{// your head rides the bumps a little behind the truck
+    const acc=_d.copy(car.v).sub(prevV).divideScalar(Math.max(dt,1e-3));prevV.copy(car.v);_qi.copy(car.q).invert();acc.applyQuaternion(_qi);headOff.x+=(clamp(-acc.x*.004,-.06,.06)-headOff.x)*Math.min(1,dt*6);headOff.y+=(clamp(-acc.y*.003,-.06,.06)-headOff.y)*Math.min(1,dt*8);
+    const seat=camMode===1?V(-.42+headOff.x,1.04+headOff.y,.3):V(0,1.05,-1.2);cam.position.copy(seat.applyQuaternion(car.q).add(car.p));cam.quaternion.copy(car.q);cam.rotateX(camMode===1?-.1:-.05);cam.rotateZ(headOff.x*.6);cam.fov=camMode===1?74:70}
   cam.position.x+=(Math.random()-.5)*sh;cam.position.y+=(Math.random()-.5)*sh;cam.updateProjectionMatrix();
   // ---- sun + shadows follow the truck, sky follows the camera
   sun.position.copy(car.p).addScaledVector(sunDir,200);sun.target.position.copy(car.p);sky.position.copy(cam.position);sunSpr.position.copy(cam.position).addScaledVector(sunDir,2600);
