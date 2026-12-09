@@ -44,7 +44,7 @@ button{font:700 15px "Courier New",monospace;letter-spacing:1px;color:#fff;curso
   <div id="phoneStart" style="display:none"><button class="bb" id="mAR">WALK FOR REAL (AR)</button><button class="bb" id="mGyro">LOOK WITH PHONE</button></div>
   <div class="msg" id="msg"></div>
   <div class="s" id="ctl">WASD move · SHIFT run · Q/E lean · mouse look · click focus · right-click zoom · F flashlight · R record · ESC pause</div>
-  <button class="bb" id="bTapesBlue" style="margin-top:16px">TAPES</button>
+  <div style="margin-top:16px"><button class="bb" id="bTapesBlue">TAPES</button><button class="bb" id="bFull">FULL SCREEN</button></div>
 </div>
 <div id="ui">
   <div id="hud">
@@ -251,6 +251,13 @@ $('tpX').addEventListener('click',()=>{const v=$('tv');v.pause();tp.style.displa
 $('tDel').addEventListener('click',()=>{if(!selTape)return;const v=$('tv');v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(selTape.url);tapes.splice(tapes.indexOf(selTape),1);selTape=null;updRec();renderTapes()});
 $('bTapesBlue').addEventListener('click',e=>{e.stopPropagation();blue.style.display='none';openTapes()});
 updRec();
+// full screen toggle on the menu
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const updFull=()=>$('bFull').textContent=fsEl()?'EXIT FULL SCREEN':'FULL SCREEN';
+$('bFull').addEventListener('click',e=>{e.stopPropagation();const d=document.documentElement;
+  try{const p=fsEl()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});
+    if(p&&p.catch)p.catch(()=>flashMsg('Full screen is blocked here. It works on your site.'))}catch(err){flashMsg('Full screen is blocked here. It works on your site.')}});
+document.addEventListener('fullscreenchange',updFull);document.addEventListener('webkitfullscreenchange',updFull);
 // ------------------------------------------------------------- collision
 const RAD=.28;
 function blocked(x,z){if(Math.abs(x)>HALF-RAD||Math.abs(z)>HALF-RAD)return true;for(const b of solids)if(x+RAD>b.x0&&x-RAD<b.x1&&z+RAD>b.z0&&z-RAD<b.z1)return true;return false}
