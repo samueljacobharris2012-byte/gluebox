@@ -106,7 +106,13 @@ const panels=[];
 for(const [x,z] of[[-15,-12],[0,-12],[15,-12],[-15,12],[0,12],[15,12]]){const p=new THREE.Mesh(new THREE.BoxGeometry(1.4,.05,.6),new THREE.MeshBasicMaterial({color:'#f4f6e8'}));p.position.set(x,H-.03,z);p.userData.label='LIGHT';scene.add(p);
   const l=new THREE.PointLight('#f0f0d8',2.2,20,2);l.position.set(x,H-.3,z);scene.add(l);panels.push([p,l])}
 panels[5][1].intensity=0;panels[5][0].material.color.set('#334');
-const flash=new THREE.SpotLight('#fff2d8',0,22,.42,.55,1.6);flash.position.set(.08,-.06,0);cam.add(flash);cam.add(flash.target);flash.target.position.set(0,0,-1);let flashOn=false;
+// flashlight: held in your other hand, so its beam drifts toward where the camera points and catches up, instead of being locked to it
+const flash=new THREE.SpotLight('#fff2d8',0,22,.42,.55,1.6);scene.add(flash);scene.add(flash.target);let flashOn=false;
+const FL={d:new THREE.Vector3(0,0,-1),v:new THREE.Vector3(),init:false},_fw=new THREE.Vector3(),_fo=new THREE.Vector3();
+function updFlash(dt,t){_fw.set(0,0,-1).applyQuaternion(cam.quaternion);if(!FL.init){FL.d.copy(_fw);FL.init=true}
+  FL.v.addScaledVector(_fw.sub(FL.d),38*dt);FL.v.multiplyScalar(Math.max(0,1-6.5*dt));FL.d.addScaledVector(FL.v,dt);
+  FL.d.x+=Math.sin(t*1.1)*.0008;FL.d.y+=Math.sin(t*1.7+2)*.0008;FL.d.normalize();
+  flash.position.copy(_fo.set(.16,-.14,.05).applyQuaternion(cam.quaternion).add(cam.position));flash.target.position.copy(flash.position).addScaledVector(FL.d,6)}
 // ------------------------------------------------------------- VHS post shader
 const osdC=document.createElement('canvas');osdC.width=OW;osdC.height=OH;const og=osdC.getContext('2d');const osdT=new THREE.CanvasTexture(osdC);
 const post=new THREE.ShaderMaterial({uniforms:{tex:{value:rt.texture},osd:{value:osdT},t:{value:0},rs:{value:new THREE.Vector2(RW,RH)},expo:{value:1.35}},
@@ -341,6 +347,7 @@ function tick(now,frame){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last
     cam.position.set(P.x+Math.cos(CR.yaw)*(CR.jx+CR.lean),1.55+CR.jy-Math.abs(CR.lean)*.12,P.z-Math.sin(CR.yaw)*(CR.jx+CR.lean));
     cam.rotation.set(CR.pitch+swy-CR.jp,CR.yaw+sway,tilt+CR.roll+CR.jx*.25+CR.jr-CR.lean*.55);
   }
+  updFlash(sdt,time);
   // focus: the lens only refocuses when you ask it to; looking at something at a different distance goes soft
   if((CR.frame++)%4===0){ray.setFromCamera(CENTER,cam);const hit=ray.intersectObjects(scene.children,true)[0];CR.cd=hit?Math.max(.3,hit.distance):40}
   if(CR.fdelay>0)CR.fdelay-=dt;else{CR.fv+=((CR.ft-CR.fl)*40-CR.fv*7)*sdt;CR.fl+=CR.fv*sdt}
