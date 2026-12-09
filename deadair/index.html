@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Dead Air</title>
+<meta name="claude:search" content="A first-person empty room seen through a late-90s VHS camcorder: tape wobble, chroma bleed, noise, handheld camera sway and an on-screen date and time. Play with mouse and keyboard, look around by moving your phone, or walk for real in phone AR. Record your footage and play the tapes back. A found-footage, liminal space, backrooms-style camera test.">
+<style>
+/* VOICE: a found home video tape, late 90s camcorder, uneasy
+   IDEA: an empty room that only exists on an old tape, filmed with your phone as the camcorder
+   PICTURE: the room itself, full screen, through a VHS signal
+   COLOUR and TYPE: dim warm tape colour; VCR blue screen #0A1FD0; chunky white monospace OSD type
+   LAYOUT: full-screen picture, blue VCR screen as menu, camcorder buttons on the edges on phones */
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+button{font:700 15px "Courier New",monospace;letter-spacing:1px;color:#fff;cursor:pointer}
+#blue{position:fixed;inset:0;z-index:4;background:#0A1FD0;color:#fff;font:700 clamp(16px,3vw,28px)/1.6 "Courier New",monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;letter-spacing:2px;text-shadow:2px 2px 0 #000a;cursor:pointer;text-align:center;padding:16px;box-sizing:border-box}
+#blue .big{font-size:clamp(28px,6vw,56px);margin-bottom:20px}
+#blue .s{font-size:clamp(11px,1.6vw,16px);opacity:.85;margin-top:18px}
+#blue .msg{font-size:13px;opacity:.9;margin-top:10px;min-height:1em}
+.bb{background:#0008;border:2px solid #fff;border-radius:8px;min-height:52px;padding:0 18px;margin:6px;font-size:17px;text-shadow:2px 2px 0 #000a}
+.bb:disabled{opacity:.4}
+#ui{position:fixed;inset:0;z-index:6;pointer-events:none}
+#hud{position:absolute;inset:0;display:none;pointer-events:auto;touch-action:none}
+#hud button{position:absolute;background:#0007;border:2px solid #fffb;border-radius:10px;min-width:76px;min-height:52px;padding:0 12px;text-shadow:1px 1px 0 #000;touch-action:none}
+#hud button.on{background:#c8202acc;border-color:#fff}
+#bWalk{left:max(16px,env(safe-area-inset-left));bottom:max(28px,env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%!important;font-size:18px!important}
+#bFocus{right:max(16px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom))}
+#bZoom{right:max(16px,env(safe-area-inset-right));bottom:calc(max(28px,env(safe-area-inset-bottom)) + 64px)}
+#bLight{right:max(16px,env(safe-area-inset-right));bottom:calc(max(28px,env(safe-area-inset-bottom)) + 128px)}
+#bRec{right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top))}
+#bTapes{right:calc(max(16px,env(safe-area-inset-right)) + 92px);top:max(16px,env(safe-area-inset-top))}
+#bExit{left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top))}
+#tp{position:absolute;inset:0;display:none;pointer-events:auto;background:#0A1FD0;color:#fff;font:700 16px/1.4 "Courier New",monospace;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px 16px;box-sizing:border-box;gap:10px;text-shadow:2px 2px 0 #000a}
+#tp .hd{display:flex;align-items:center;justify-content:space-between;font-size:24px;letter-spacing:2px}
+#tl{display:flex;flex-wrap:wrap;gap:8px;max-height:30vh;overflow:auto}
+#tl button{background:#0006;border:2px solid #fff8;border-radius:8px;min-height:48px;padding:0 14px}
+#tl button.sel{border-color:#fff;background:#000a}
+#tv{width:100%;flex:1;min-height:0;background:#000;border:2px solid #fff4;border-radius:6px}
+#ta{display:flex;gap:8px;flex-wrap:wrap}
+#ta a,#ta button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;background:#0008;border:2px solid #fff;border-radius:8px;color:#fff;text-decoration:none;font:700 15px "Courier New",monospace}
+#empty{opacity:.8;font-size:14px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="blue">
+  <div class="big" id="bigT">&#9654;&#xFE0E; PLAY</div>
+  <div id="deskStart">INSERT TAPE · CLICK TO START</div>
+  <div id="phoneStart" style="display:none"><button class="bb" id="mAR">WALK FOR REAL (AR)</button><button class="bb" id="mGyro">LOOK WITH PHONE</button></div>
+  <div class="msg" id="msg"></div>
+  <div class="s" id="ctl">WASD move · SHIFT run · Q/E lean · mouse look · click focus · right-click zoom · F flashlight · R record · ESC pause</div>
+  <button class="bb" id="bTapesBlue" style="margin-top:16px">TAPES</button>
+</div>
+<div id="ui">
+  <div id="hud">
+    <button id="bExit">EXIT</button><button id="bTapes">TAPES</button><button id="bRec">REC</button>
+    <button id="bLight">LIGHT</button><button id="bZoom">ZOOM</button><button id="bFocus">FOCUS</button>
+    <button id="bWalk">WALK</button>
+  </div>
+  <div id="tp">
+    <div class="hd"><span>TAPES</span><button class="bb" id="tpX">CLOSE</button></div>
+    <div id="tl"></div><div id="empty">No tapes yet. Press REC while you play to film one. Tapes last until you close the page, so save the ones you want to keep.</div>
+    <video id="tv" controls playsinline></video>
+    <div id="ta"><a id="tSave" href="#" download>SAVE</a><button id="tDel">DELETE</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c'),blue=$('blue'),hud=$('hud'),ui=$('ui'),tp=$('tp');
+const PHONE=matchMedia('(pointer:coarse)').matches;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:false});R.setPixelRatio(1);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0d0c0a');scene.fog=new THREE.FogExp2('#0d0c0a',.035);
+const cam=new THREE.PerspectiveCamera(62,16/9,.05,120);cam.rotation.order='YXZ';scene.add(cam);
+// low-res tape resolution: the short side is fixed, the long side follows the screen
+let RH=216,RW=384,OH=480,OW=854;
+const mkRT=(w,h)=>new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const rt=mkRT(RW,RH);let accA=mkRT(RW,RH),accB=mkRT(RW,RH);
+// ------------------------------------------------------------- canvas textures
+const rnd=(()=>{let s=7;return()=>{s=(s*16807)%2147483647;return s/2147483647}})();
+function tex(w,h,fn,rx=1,ry=1){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return t}
+const speck=(g,w,h,n,cols,a=.25)=>{for(let i=0;i<n;i++){g.globalAlpha=a*rnd();g.fillStyle=cols[Math.floor(rnd()*cols.length)];g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2)}g.globalAlpha=1};
+const SIZE=60,HALF=SIZE/2,H=2.7;
+const T={
+ floor:tex(128,128,(g,w,h)=>{g.fillStyle='#6a6458';g.fillRect(0,0,w,h);speck(g,w,h,5000,['#7a7466','#555046','#888070'],.6)},30,30),
+ wall:tex(128,172,(g,w,h)=>{g.fillStyle='#cfc8b0';g.fillRect(0,0,w,h);speck(g,w,h,700,['#000','#a8a08a','#fff'],.15);g.fillStyle='#4a4236';g.fillRect(0,h-9,w,9);g.fillStyle='#ffffff22';g.fillRect(0,h-9,w,1.5);
+   const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(60,40,20,.25)');gr.addColorStop(.3,'rgba(0,0,0,0)');gr.addColorStop(.85,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(40,25,10,.35)');g.fillStyle=gr;g.fillRect(0,0,w,h)},30,1),
+ ceil:tex(64,64,(g,w,h)=>{g.fillStyle='#ddd8c6';g.fillRect(0,0,w,h);speck(g,w,h,1500,['#b8ae94','#fff','#9a8f78'],.5);g.strokeStyle='#8a8676';g.lineWidth=2;g.strokeRect(0,0,w,h)},30,30)};
+const C=(color,o={})=>new THREE.MeshStandardMaterial(Object.assign({color,roughness:.85,metalness:0},o));
+const M=(map)=>new THREE.MeshStandardMaterial({map,roughness:.92,metalness:0});
+// ------------------------------------------------------------- the blank room
+const solids=[];
+const plane=(w,d,mat,x,y,z,rx,ry)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);m.rotation.set(rx,ry,0);m.position.set(x,y,z);m.userData.s=1;scene.add(m);return m};
+plane(SIZE,SIZE,M(T.floor),0,0,0,-Math.PI/2,0);
+plane(SIZE,SIZE,M(T.ceil),0,H,0,Math.PI/2,0);
+const wallM=M(T.wall);
+plane(SIZE,H,wallM,0,H/2,-HALF,0,0);plane(SIZE,H,wallM,0,H/2,HALF,0,Math.PI);plane(SIZE,H,wallM,-HALF,H/2,0,0,Math.PI/2);plane(SIZE,H,wallM,HALF,H/2,0,0,-Math.PI/2);
+const label=(o,n)=>{o.traverse(q=>q.userData.label=n);return o};
+const box=(w,h,d,mat,x,y,z,name,solid,par=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);par.add(m);if(name)m.userData.label=name;if(solid)solids.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2});return m};
+for(const [x,z] of[[-8,-8],[8,-8],[-8,8],[8,8]])box(.8,H,.8,C('#c8c0a8'),x,H/2,z,'PILLAR',true);
+const card=C('#a8885a');box(.6,.45,.5,card,3,.225,-5,'BOX',true);box(.5,.4,.45,card,3.1,.65,-5.05,'BOX',false).rotation.y=.3;box(.55,.42,.5,card,3.8,.21,-4.4,'BOX',true).rotation.y=-.4;
+{const ch=new THREE.Group();ch.position.set(-4,0,3);ch.rotation.y=2.3;scene.add(ch);const cm=C('#6a3a1a');box(.45,.05,.45,cm,0,.45,0,null,false,ch);box(.45,.5,.05,cm,0,.72,.2,null,false,ch);for(const sx of[-.2,.2])for(const sz of[-.2,.2])box(.04,.45,.04,cm,sx,.225,sz,null,false,ch);label(ch,'CHAIR');solids.push({x0:-4.3,x1:-3.7,z0:2.7,z1:3.3})}
+{box(.7,.55,.5,C('#2a2622'),6,.275,-20,'TV',true);const sc=new THREE.Mesh(new THREE.PlaneGeometry(.55,.4),new THREE.MeshBasicMaterial({color:'#1838e8'}));sc.position.set(6,.3,-19.74);sc.userData.label='TV';scene.add(sc);
+  const l=new THREE.PointLight('#2a48ff',1.6,6,2);l.position.set(6,.6,-19);scene.add(l)}
+box(1,2.1,.06,C('#5a3a22'),0,1.05,-HALF+.03,'DOOR',false);box(.06,.06,.08,C('#c8a040'),.35,1,-HALF+.08,'DOOR',false);
+box(.3,.7,.3,C('#d84a1a'),-14,.35,-3,null,true);// unlabeled: shows ???
+// ------------------------------------------------------------- lights: dim fluorescent panels, one flickers, one dead
+scene.add(new THREE.HemisphereLight('#6a6450','#1a1208',.35));
+const panels=[];
+for(const [x,z] of[[-15,-12],[0,-12],[15,-12],[-15,12],[0,12],[15,12]]){const p=new THREE.Mesh(new THREE.BoxGeometry(1.4,.05,.6),new THREE.MeshBasicMaterial({color:'#f4f6e8'}));p.position.set(x,H-.03,z);p.userData.label='LIGHT';scene.add(p);
+  const l=new THREE.PointLight('#f0f0d8',2.2,20,2);l.position.set(x,H-.3,z);scene.add(l);panels.push([p,l])}
+panels[5][1].intensity=0;panels[5][0].material.color.set('#334');
+const flash=new THREE.SpotLight('#fff2d8',0,22,.42,.55,1.6);flash.position.set(.08,-.06,0);cam.add(flash);cam.add(flash.target);flash.target.position.set(0,0,-1);let flashOn=false;
+// ------------------------------------------------------------- VHS post shader
+const osdC=document.createElement('canvas');osdC.width=OW;osdC.height=OH;const og=osdC.getContext('2d');const osdT=new THREE.CanvasTexture(osdC);
+const post=new THREE.ShaderMaterial({uniforms:{tex:{value:rt.texture},osd:{value:osdT},t:{value:0},rs:{value:new THREE.Vector2(RW,RH)},expo:{value:1.35}},
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`uniform sampler2D tex,osd;uniform float t,expo;uniform vec2 rs;varying vec2 vUv;
+ float h(float n){return fract(sin(n)*43758.5453);}float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+ vec3 toY(vec3 c){return vec3(dot(c,vec3(.299,.587,.114)),dot(c,vec3(.596,-.274,-.322)),dot(c,vec3(.211,-.523,.312)));}
+ vec3 toR(vec3 c){return vec3(c.x+.956*c.y+.621*c.z,c.x-.272*c.y-.647*c.z,c.x-1.106*c.y+1.703*c.z);}
+ vec3 S(vec2 uv){vec3 c=texture2D(tex,uv).rgb*expo;vec4 o=texture2D(osd,uv);return mix(c,o.rgb,o.a);}
+ vec2 curve(vec2 u){vec2 c=u-.5;float r2=dot(c,c);return .5+c*(1.+r2*.1)*.955;}
+ void main(){vec2 Q=curve(vUv);vec2 uv=Q;float line=floor(uv.y*rs.y);
+  float wob=sin(uv.y*24.+t*1.7)*.0009+(h(line+floor(t*30.))-.5)*.0011;
+  float band=fract(t*.045)*1.6-.3;float bd=1.-smoothstep(0.,.035,abs(uv.y-band));wob+=bd*(h(line*1.3+floor(t*30.))-.5)*.018;
+  float hs=smoothstep(.04,0.,uv.y);wob+=hs*(.025+.03*h(line+floor(t*60.)));
+  uv.x+=wob;uv.y+=(h(floor(t*12.))-.5)*.0012;
+  vec2 px=1./rs;
+  vec3 c0=mix(S(uv),S(uv+vec2(px.x*.6,px.y*.5)),.5);c0=mix(c0,S(uv-vec2(px.x*7.,0.)),.18);float y=toY(c0).x;
+  float yb=0.;for(int i=-3;i<=3;i++)yb+=toY(S(uv+vec2(float(i)*px.x*1.3,0.))).x;yb/=7.;
+  y+=(y-yb)*1.9;
+  vec2 iq=vec2(0.);for(int i=0;i<8;i++)iq+=toY(S(uv-vec2(float(i)*px.x*1.25+px.x*1.5,0.))).yz;iq/=8.;
+  iq*=1.85;
+  vec3 col=toR(vec3(y,iq));
+  col*=vec3(1.08,1.0,.84);
+  col=1.-exp(-max(col,0.)*1.55);
+  col=col*.9+vec3(.05,.045,.035);
+  float lum=dot(col,vec3(.3,.59,.11));
+  col+=(h2(Q*rs*1.7+fract(t*7.3)*91.)-.5)*(.05+.16*(1.-lum));
+  col.r+=(h2(vec2(floor(Q.x*rs.x*.5),line)+t)-.5)*.06*(1.-lum);
+  col+=bd*step(.75,h2(vec2(floor(Q.x*180.),line+floor(t*30.))))*.35;
+  col*=.94+.06*sin(Q.y*rs.y*6.2832);
+  vec2 d=Q-.5;col*=1.-dot(d*vec2(1.,1.15),d*vec2(1.,1.15))*1.1;
+  col=mix(col,vec3(h2(Q*700.+t)),hs*.55);
+  vec2 e=abs(Q-.5)*2.;vec2 k2=max(e-vec2(.92,.88),0.)/vec2(.08,.12);float corner=length(k2);float m=1.-smoothstep(.85,1.,corner);m*=step(e.x,1.)*step(e.y,1.);
+  col*=m;col*=1.-pow(max(e.x,e.y),6.)*.5;
+  gl_FragColor=vec4(col,1.);}`,depthTest:false,depthWrite:false});
+const postScene=new THREE.Scene(),postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),post));
+// ------------------------------------------------------------- focus blur pass + a tiny light meter for auto exposure
+const accM=new THREE.ShaderMaterial({uniforms:{cur:{value:rt.texture},blur:{value:0},rs:{value:new THREE.Vector2(RW,RH)}},
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`uniform sampler2D cur;uniform float blur;uniform vec2 rs;varying vec2 vUv;
+ void main(){vec3 c=texture2D(cur,vUv).rgb;if(blur>.02){vec3 a=c;for(int i=0;i<8;i++){float an=float(i)*.785+.3;a+=texture2D(cur,vUv+vec2(cos(an),sin(an))*blur*3.6/rs).rgb;a+=texture2D(cur,vUv+vec2(cos(an+.4),sin(an+.4))*blur*1.7/rs).rgb;}c=a/17.;}
+  gl_FragColor=vec4(c,1.);}`,depthTest:false,depthWrite:false});
+const accScene=new THREE.Scene();accScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),accM));
+const lumRT=new THREE.WebGLRenderTarget(8,6);const lumBuf=new Uint8Array(8*6*4);
+const lumM=new THREE.ShaderMaterial({uniforms:{cur:{value:rt.texture}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`uniform sampler2D cur;varying vec2 vUv;void main(){vec3 a=vec3(0.);for(int x=0;x<4;x++)for(int y=0;y<4;y++)a+=texture2D(cur,vUv+(vec2(float(x),float(y))-1.5)*vec2(.031,.042)).rgb;gl_FragColor=vec4(a/16.,1.);}`,depthTest:false,depthWrite:false});
+const lumScene=new THREE.Scene();lumScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),lumM));
+const ray=new THREE.Raycaster(),CENTER=new THREE.Vector2(0,0);ray.far=40;
+// ------------------------------------------------------------- on-screen display (it's part of the picture, so it ends up on your tapes too)
+let clock=0;const start=new Date(1998,11,6,2,41,0);const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function osdText(txt,x,y,size,col,align='left'){og.font=`bold ${size}px Arial,Helvetica,sans-serif`;og.textAlign=align;og.lineJoin='round';og.lineWidth=size*.22;og.strokeStyle='#000';og.strokeText(txt,x,y);og.fillStyle=col;og.fillText(txt,x,y)}
+const _bv=new THREE.Vector3();
+function drawOSD(){og.clearRect(0,0,OW,OH);const L=OW*.06,B=OH-32;
+  if(rec){const s=Math.floor(clock-recStart);if(Math.floor(time*1.6)%2===0){og.fillStyle='#ff2020';og.strokeStyle='#000';og.lineWidth=4;og.beginPath();og.arc(L+10,44,10,0,7);og.stroke();og.fill()}osdText('REC',L+30,52,26,'#fff');osdText(`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`,L+30,80,18,'#fff')}
+  else if(clock<8&&Math.floor(clock*2)%2===0){osdText('PLAY',L+32,52,26,'#fff');og.fillStyle='#fff';og.strokeStyle='#000';og.lineWidth=5;og.beginPath();og.moveTo(L,32);og.lineTo(L+22,44);og.lineTo(L,56);og.closePath();og.stroke();og.fill()}
+  const d=new Date(start.getTime()+clock*1000),hh=d.getHours()%12||12,mm=String(d.getMinutes()).padStart(2,'0'),ss=String(d.getSeconds()).padStart(2,'0');
+  osdText('SP',L,B,20,'#fff');osdText(`AM ${hh}:${mm}:${ss}`,OW-L,B-28,20,'#fff','right');osdText(`${MON[d.getMonth()]}. ${String(d.getDate()).padStart(2,'0')} ${d.getFullYear()}`,OW-L,B,20,'#fff','right');
+  if(time<CR.zoomShow){const z=(62-cam.fov)/40,cx=OW/2,y=B-62;osdText('W',cx-106,y+14,20,'#fff');osdText('T',cx+92,y+14,20,'#fff');og.fillStyle='#000';og.fillRect(cx-84,y,168,16);og.fillStyle='#fff';og.fillRect(cx-81,y+3,162*z,10);og.strokeStyle='#fff';og.lineWidth=2;og.strokeRect(cx-84,y,168,16)}
+  if(CR.tgt&&time-CR.tgtT<4){const bx=new THREE.Box3().setFromObject(CR.tgt);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,ok=true;
+    for(let i=0;i<8;i++){_bv.set(i&1?bx.max.x:bx.min.x,i&2?bx.max.y:bx.min.y,i&4?bx.max.z:bx.min.z).project(cam);if(_bv.z>1){ok=false;break}const sx=(_bv.x*.5+.5)*OW,sy=(-_bv.y*.5+.5)*OH;x0=Math.min(x0,sx);x1=Math.max(x1,sx);y0=Math.min(y0,sy);y1=Math.max(y1,sy)}
+    if(ok&&x1>0&&x0<OW&&y1>0&&y0<OH){x0=Math.max(8,x0-6);y0=Math.max(30,y0-6);x1=Math.min(OW-8,x1+6);y1=Math.min(OH-8,y1+6);const age=time-CR.tgtT,blink=age<.5?Math.floor(age*10)%2:1;
+      if(blink){og.strokeStyle='#000';og.lineWidth=6;og.strokeRect(x0,y0,x1-x0,y1-y0);og.strokeStyle='#ff2a2a';og.lineWidth=3;og.strokeRect(x0,y0,x1-x0,y1-y0);osdText(CR.tgtL,x0,y0-8,22,'#ff2a2a')}}}
+  osdT.needsUpdate=true}
+// ------------------------------------------------------------- state
+let MODE=null;// 'desk' mouse+keyboard, 'gyro' phone tilt, 'ar' real walking
+const P={x:0,z:20,yaw:0,pitch:0,spd:0};
+let locked=false,skip=0,started=false,keys={},paused=true,walkHeld=false;
+const CR={yaw:0,pitch:0,vy:0,vp:0,roll:0,jy:0,vjy:0,jx:0,vjx:0,jp:0,vjp:0,jr:0,vroll:0,lean:0,side:1,lastSpd:0,strafe:0,zoom:false,zoomShow:0,fov:62,expo:1.35,fl:Math.log(5),fv:0,ft:Math.log(5),fdelay:0,blur:0,frame:0,cd:5,q:new THREE.Quaternion()};
+const GY={q:new THREE.Quaternion(),have:false,zero:null,yawOff:0,pitch:0};
+const AR={init:false,ox:0,oz:0,yawOff:0,lastYaw:0,dist:0};
+let xrS=null,xrRef=null,xrLayer=null;
+function focusNow(){ray.setFromCamera(CENTER,cam);const hit=ray.intersectObjects(scene.children,true)[0];const d=hit?Math.max(.3,hit.distance):40;CR.ft=Math.log(d);CR.fdelay=.08;CR.fv+=(Math.random()<.5?-1:1)*.8;
+  const o=hit&&hit.object;if(o&&!o.userData.s){CR.tgt=o;CR.tgtT=time;CR.tgtL=o.userData.label||'???'}else CR.tgt=null}
+function toggleFlash(){flashOn=!flashOn;flash.intensity=flashOn?2.4:0;$('bLight').classList.toggle('on',flashOn);click()}
+// ------------------------------------------------------------- desktop input (mouse-look jump fix: unadjusted movement, skip first moves, drop spikes)
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mousedown',e=>{if(!locked)return;if(e.button===2)CR.zoom=true;if(e.button===0)focusNow()});
+addEventListener('mouseup',e=>{if(e.button===2&&MODE==='desk')CR.zoom=false});
+addEventListener('keydown',e=>{keys[e.code]=true;if(paused||e.repeat||MODE!=='desk')return;if(e.code==='KeyF')toggleFlash();if(e.code==='KeyR')recToggle()});
+addEventListener('keyup',e=>keys[e.code]=false);
+function lock(){try{const p=cv.requestPointerLock({unadjustedMovement:true});if(p&&p.catch)p.catch(()=>{try{cv.requestPointerLock()}catch(e){}})}catch(e){try{cv.requestPointerLock()}catch(e2){}}}
+document.addEventListener('pointerlockchange',()=>{if(MODE!=='desk')return;locked=document.pointerLockElement===cv;skip=3;paused=!locked;if(paused){keys={};CR.zoom=false}if(tp.style.display!=='flex')blue.style.display=paused?'flex':'none';if(paused&&started)$('bigT').innerHTML='&#10074;&#10074; PAUSE'});
+addEventListener('mousemove',e=>{if(!locked)return;if(skip>0){skip--;return}const mx=e.movementX,my=e.movementY;if(Math.abs(mx)>300||Math.abs(my)>300)return;const sen=.0022*cam.fov/62;P.yaw-=mx*sen;P.pitch=Math.max(-1.45,Math.min(1.45,P.pitch-my*sen))});
+// ------------------------------------------------------------- start screen
+if(PHONE){$('deskStart').style.display='none';$('phoneStart').style.display='block';$('ctl').textContent='Hold the phone up like a camcorder. Drag the screen to turn, tap to focus.'}
+const msg=t=>$('msg').textContent=t;
+blue.addEventListener('click',e=>{if(PHONE||e.target.closest('button'))return;MODE='desk';lock();begin()});
+function begin(){try{if(!started){started=true;audio()}else if(AC&&AC.state==='suspended')AC.resume()}catch(err){showErr('audio: '+err)}}
+function goPhone(mode){MODE=mode;paused=false;blue.style.display='none';hud.style.display='block';$('bWalk').style.display='block'}
+$('mGyro').addEventListener('click',e=>{e.stopPropagation();begin();GY.zero=null;goPhone('gyro');
+  if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{});
+  setTimeout(()=>{if(MODE==='gyro'&&!GY.have){exitPhone();msg('Your browser is not sending motion data here. Open the game from your own site in Chrome.')}},1500)});
+$('mAR').addEventListener('click',async e=>{e.stopPropagation();begin();msg('');
+  try{const gl=R.getContext();if(!R.capabilities.isWebGL2)throw new Error('WebGL2 needed');
+    const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local'],optionalFeatures:['dom-overlay'],domOverlay:{root:ui}});
+    await gl.makeXRCompatible();xrLayer=new XRWebGLLayer(s,gl,{antialias:false,alpha:true,depth:false});s.updateRenderState({baseLayer:xrLayer});
+    xrRef=await s.requestReferenceSpace('local');xrS=s;AR.init=false;AR.dist=0;
+    s.addEventListener('end',()=>{xrS=null;xrRef=null;xrLayer=null;exitPhone();requestAnimationFrame(loop)});
+    goPhone('ar');s.requestAnimationFrame(xrLoop)}
+  catch(err){msg('AR would not start here: '+(err&&err.message||err)+'. Try Chrome on your own site, or use LOOK WITH PHONE.')}});
+(async()=>{let ok=false;try{ok=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))}catch(e){}
+  if(!ok){$('mAR').disabled=true;if(PHONE)msg('Real walking needs Chrome on Android, opened from your own site.')}})();
+function exitPhone(){MODE=null;paused=true;walkHeld=false;CR.zoom=false;hud.style.display='none';if(rec)recToggle();blue.style.display='flex';$('bigT').innerHTML='&#9632;&#xFE0E; STOP'}
+// ------------------------------------------------------------- phone buttons
+const hold=(el,fn)=>{const on=e=>{e.stopPropagation();e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(x){}fn(true);el.classList.add('on')},off=()=>{fn(false);el.classList.remove('on')};
+  el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off)};
+hold($('bWalk'),v=>walkHeld=v);hold($('bZoom'),v=>CR.zoom=v);
+const tap=(el,fn)=>{el.addEventListener('pointerdown',e=>e.stopPropagation());el.addEventListener('click',e=>{e.stopPropagation();fn()})};
+tap($('bFocus'),focusNow);tap($('bLight'),toggleFlash);tap($('bRec'),()=>recToggle());tap($('bTapes'),openTapes);
+tap($('bExit'),()=>{if(xrS)xrS.end();else exitPhone()});
+// drag the screen to turn (handy when you run out of room), tap it to focus
+let drag=null;
+hud.addEventListener('pointerdown',e=>{if(e.target!==hud)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now()}});
+hud.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(MODE==='ar')AR.yawOff-=dx*.006;else{GY.yawOff-=dx*.006;if(!GY.have)GY.pitch=Math.max(-1.4,Math.min(1.4,GY.pitch-dy*.006))}});
+const dragEnd=e=>{if(drag&&e.pointerId===drag.id){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<12&&performance.now()-drag.t<400)focusNow();drag=null}};
+hud.addEventListener('pointerup',dragEnd);hud.addEventListener('pointercancel',()=>drag=null);
+// phone tilt -> camera
+const _e=new THREE.Euler(),_q0=new THREE.Quaternion(),_q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),_z=new THREE.Vector3(0,0,1),_up=new THREE.Vector3(0,1,0);
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;const d=Math.PI/180;const orient=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*d;
+  _e.set(e.beta*d,e.alpha*d,-e.gamma*d,'YXZ');GY.q.setFromEuler(_e);GY.q.multiply(_q1);GY.q.multiply(_q0.setFromAxisAngle(_z,-orient));GY.have=true});
+// ------------------------------------------------------------- recording: the picture (with the tape OSD) and the game sound, saved as video tapes you can play back
+let rec=null,recStart=0;const tapes=[];let selTape=null;
+function recToggle(){if(rec){rec.stop();return}
+  if(!window.MediaRecorder||!cv.captureStream){flashMsg('This browser cannot record.');return}
+  const tr=[...cv.captureStream(30).getVideoTracks()];if(AC&&AC._rec)tr.push(...AC._rec.stream.getAudioTracks());
+  const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  const type=types.find(t=>MediaRecorder.isTypeSupported(t))||'';let r;
+  try{r=new MediaRecorder(new MediaStream(tr),type?{mimeType:type,videoBitsPerSecond:4e6}:{})}catch(e){flashMsg('Recording failed to start.');return}
+  const chunks=[];r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  r.onstop=()=>{const mt=r.mimeType||type||'video/webm';const b=new Blob(chunks,{type:mt});const n=tapes.length?tapes[tapes.length-1].n+1:1;
+    tapes.push({n,url:URL.createObjectURL(b),len:Math.max(1,Math.round(clock-recStart)),ext:mt.includes('mp4')?'mp4':'webm'});rec=null;updRec();renderTapes()};
+  rec=r;recStart=clock;r.start(1000);updRec()}
+function updRec(){$('bRec').classList.toggle('on',!!rec);$('bRec').textContent=rec?'STOP':'REC';$('bTapesBlue').textContent=`TAPES (${tapes.length})`;$('bTapes').textContent=`TAPES ${tapes.length}`}
+let fmT=0;function flashMsg(t){msg(t);clearTimeout(fmT);fmT=setTimeout(()=>msg(''),4000)}
+const fmtLen=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function renderTapes(){const tl=$('tl');tl.innerHTML='';$('empty').style.display=tapes.length?'none':'block';$('tv').style.display=$('ta').style.display=selTape?'':'none';
+  for(const t of tapes){const b=document.createElement('button');b.textContent=`TAPE ${String(t.n).padStart(2,'0')} · ${fmtLen(t.len)}`;if(t===selTape)b.className='sel';b.addEventListener('click',()=>pickTape(t));tl.appendChild(b)}}
+function pickTape(t){selTape=t;const v=$('tv');v.src=t.url;v.play().catch(()=>{});$('tSave').href=t.url;$('tSave').download=`dead-air-tape-${String(t.n).padStart(2,'0')}.${t.ext}`;renderTapes()}
+function openTapes(){if(rec)recToggle();if(MODE==='desk'&&locked)document.exitPointerLock();paused=true;walkHeld=false;CR.zoom=false;tp.style.display='flex';if(!selTape&&tapes.length)pickTape(tapes[tapes.length-1]);else renderTapes()}
+$('tpX').addEventListener('click',()=>{const v=$('tv');v.pause();tp.style.display='none';if(MODE==='gyro'||MODE==='ar')paused=false;else blue.style.display='flex'});
+$('tDel').addEventListener('click',()=>{if(!selTape)return;const v=$('tv');v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(selTape.url);tapes.splice(tapes.indexOf(selTape),1);selTape=null;updRec();renderTapes()});
+$('bTapesBlue').addEventListener('click',e=>{e.stopPropagation();blue.style.display='none';openTapes()});
+updRec();
+// ------------------------------------------------------------- collision
+const RAD=.28;
+function blocked(x,z){if(Math.abs(x)>HALF-RAD||Math.abs(z)>HALF-RAD)return true;for(const b of solids)if(x+RAD>b.x0&&x-RAD<b.x1&&z+RAD>b.z0&&z-RAD<b.z1)return true;return false}
+// ------------------------------------------------------------- audio: tape hiss, mains hum, camcorder motor, fabric rub, fluorescent buzz, footsteps in a room
+let AC=null;
+function audio(){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}const m=AC.createGain();m.gain.value=.7;m.connect(AC.destination);
+  try{AC._rec=AC.createMediaStreamDestination();m.connect(AC._rec)}catch(e){}
+  const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;AC._nb=nb;
+  const hiss=AC.createBufferSource();hiss.buffer=nb;hiss.loop=true;const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=4000;const hg=AC.createGain();hg.gain.value=.018;hiss.connect(hp);hp.connect(hg);hg.connect(m);hiss.start();AC._hissG=hg;
+  const hum=AC.createOscillator();hum.frequency.value=60;const hug=AC.createGain();hug.gain.value=.012;hum.connect(hug);hug.connect(m);hum.start();
+  const mot=AC.createOscillator();mot.type='triangle';mot.frequency.value=1180;const mg=AC.createGain();mg.gain.value=.0035;const ml=AC.createOscillator();ml.frequency.value=.7;const mlg=AC.createGain();mlg.gain.value=9;ml.connect(mlg);mlg.connect(mot.frequency);mot.connect(mg);mg.connect(m);mot.start();ml.start();
+  const mot2=AC.createOscillator();mot2.frequency.value=118;const mg2=AC.createGain();mg2.gain.value=.006;mot2.connect(mg2);mg2.connect(m);mot2.start();
+  const rub=AC.createBufferSource();rub.buffer=nb;rub.loop=true;const rf=AC.createBiquadFilter();rf.type='bandpass';rf.frequency.value=1100;rf.Q.value=.8;AC._rubG=AC.createGain();AC._rubG.gain.value=0;rub.connect(rf);rf.connect(AC._rubG);AC._rubG.connect(m);rub.start(0,.3);
+  const bz=AC.createOscillator();bz.type='sawtooth';bz.frequency.value=120;const bzf=AC.createBiquadFilter();bzf.type='bandpass';bzf.frequency.value=480;bzf.Q.value=3;const bzg=AC.createGain();bzg.gain.value=.006;bz.connect(bzf);bzf.connect(bzg);bzg.connect(m);bz.start();
+  const L=Math.floor(AC.sampleRate*.9),ir=AC.createBuffer(2,L,AC.sampleRate);for(let c=0;c<2;c++){const q=ir.getChannelData(c);for(let i=0;i<L;i++)q[i]=(Math.random()*2-1)*Math.pow(1-i/L,2.6)}
+  const cvv=AC.createConvolver();cvv.buffer=ir;AC._room=AC.createGain();const wet=AC.createGain();wet.gain.value=.6;AC._room.connect(m);AC._room.connect(cvv);cvv.connect(wet);wet.connect(m)}
+function step(){if(!AC)return;const s=AC.createBufferSource();s.buffer=AC._nb;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=520+Math.random()*120;const g=AC.createGain();const t=AC.currentTime;g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.0001,t+.12);s.connect(f);f.connect(g);g.connect(AC._room);s.start(t,Math.random());s.stop(t+.14)}
+function click(){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=2400;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+.03);o.connect(g);g.connect(AC._room);o.start(t);o.stop(t+.04)}
+// ------------------------------------------------------------- full-screen sizing
+function size(){const w=innerWidth,h=innerHeight,sc=Math.min(1,1600/Math.max(w,h)),a=w/h;R.setSize(Math.round(w*sc),Math.round(h*sc),false);cam.aspect=a;cam.updateProjectionMatrix();
+  if(a>=1){RH=216;RW=Math.round(216*a);OH=480;OW=Math.round(480*a)}else{RW=216;RH=Math.round(216/a);OW=480;OH=Math.round(480/a)}
+  rt.setSize(RW,RH);accA.setSize(RW,RH);accB.setSize(RW,RH);post.uniforms.rs.value.set(RW,RH);accM.uniforms.rs.value.set(RW,RH);osdC.width=OW;osdC.height=OH}
+addEventListener('resize',size);
+// ------------------------------------------------------------- loop
+let last=performance.now(),stepPhase=0,time=0;
+size();
+const _f=new THREE.Vector3(),_tq=new THREE.Quaternion(),_rq=new THREE.Quaternion(),_v=new THREE.Vector3();
+// if anything goes wrong, show it on screen so it can be reported
+const errBox=document.createElement('div');errBox.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:20;color:#ff5050;background:#000c;font:12px/1.4 monospace;padding:8px;white-space:pre-wrap;display:none;pointer-events:none';document.body.appendChild(errBox);
+const showErr=t=>{if(errBox.style.display==='block')return;errBox.style.display='block';errBox.textContent='ERROR: '+t};
+addEventListener('error',e=>showErr((e.message||'')+' @'+(e.lineno||'')));addEventListener('unhandledrejection',e=>showErr(String(e.reason&&e.reason.stack||e.reason)));
+function safeTick(now,frame){try{tick(now,frame)}catch(err){showErr(String(err&&err.stack||err).slice(0,600))}}
+function loop(now){if(xrS)return;requestAnimationFrame(loop);safeTick(now,null)}
+function xrLoop(now,frame){if(!xrS)return;xrS.requestAnimationFrame(xrLoop);safeTick(now,frame)}
+function stepJolt(){step();const j=Math.min(1.6,P.spd/1.9);CR.vjy-=.85*j;CR.vjx+=CR.side*.42*j;CR.side*=-1;CR.vjp+=.26*j;CR.vroll+=CR.side*.35*j}
+function tick(now,frame){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;time+=dt;if(!paused)clock+=dt;
+  const sdt=Math.min(dt,.033);
+  // springs shared by every mode: step jolts, roll wobble
+  CR.vjy+=(-CR.jy*130-CR.vjy*11)*sdt;CR.jy+=CR.vjy*sdt;CR.vjx+=(-CR.jx*90-CR.vjx*9)*sdt;CR.jx+=CR.vjx*sdt;CR.vjp+=(-CR.jp*110-CR.vjp*8)*sdt;CR.jp+=CR.vjp*sdt;CR.vroll+=(-CR.jr*100-CR.vroll*9)*sdt;CR.jr+=CR.vroll*sdt;
+  const tilt=Math.sin(time*.061)*.035+Math.sin(time*.17+1)*.018;
+  if(!paused){const want=CR.zoom?22:62;if(Math.abs(want-CR.fov)>.1){if(Math.random()>.12)CR.fov+=Math.sign(want-CR.fov)*Math.min(Math.abs(want-CR.fov),(55+Math.random()*25)*dt);CR.zoomShow=time+2}}
+  if(Math.abs(cam.fov-CR.fov)>.01){cam.fov=CR.fov;cam.updateProjectionMatrix()}
+  const zs=.5+.5*62/CR.fov;
+  let turn=0;
+  if(MODE==='ar'&&frame){
+    // real walking: your phone's position in the room drives the camera; walls push the world back instead of letting you through
+    const pose=frame.getViewerPose(xrRef);
+    if(pose){const p=pose.transform.position,o=pose.transform.orientation;_rq.setFromAxisAngle(_up,AR.yawOff);_v.set(p.x,0,p.z).applyQuaternion(_rq);
+      if(!AR.init||AR.lastYaw!==AR.yawOff){AR.ox=P.x-_v.x;AR.oz=P.z-_v.z;AR.init=true;AR.lastYaw=AR.yawOff}
+      _tq.set(o.x,o.y,o.z,o.w).premultiply(_rq);
+      if(walkHeld&&!paused){_f.set(0,0,-1).applyQuaternion(_tq);_f.y=0;if(_f.lengthSq()>1e-4){_f.normalize();AR.ox+=_f.x*2*dt;AR.oz+=_f.z*2*dt}}
+      let rx=_v.x+AR.ox,rz=_v.z+AR.oz;
+      if(blocked(rx,P.z)){AR.ox+=P.x-rx;rx=P.x}if(blocked(rx,rz)){AR.oz+=P.z-rz;rz=P.z}
+      AR.dist+=Math.hypot(rx-P.x,rz-P.z);if(AR.dist>.7){AR.dist=0;step()}
+      P.spd=Math.hypot(rx-P.x,rz-P.z)/Math.max(dt,1e-3);P.x=rx;P.z=rz;
+      cam.position.set(P.x,Math.max(.4,Math.min(2.4,1.45+p.y)),P.z);cam.quaternion.copy(_tq);cam.rotateZ(tilt*.3);CR.view=pose.views[0]}
+  }else if(MODE==='gyro'){
+    // phone tilt looks around; hold WALK to move where you're facing
+    if(GY.have){if(GY.zero===null)GY.zero=-_e.setFromQuaternion(GY.q,'YXZ').y;_tq.setFromAxisAngle(_up,GY.zero+GY.yawOff).multiply(GY.q)}
+    else _tq.setFromEuler(_e.set(GY.pitch,GY.yawOff,0,'YXZ'));
+    const before=CR.q.clone();CR.q.slerp(_tq,Math.min(1,dt*18));turn=before.angleTo(CR.q)/Math.max(dt,1e-3);
+    const target=(walkHeld&&!paused?1.9:0);P.spd+=(target-P.spd)*Math.min(1,dt*8);
+    if(P.spd>.01){_f.set(0,0,-1).applyQuaternion(CR.q);_f.y=0;if(_f.lengthSq()>1e-4){_f.normalize();const vx=_f.x*P.spd*dt,vz=_f.z*P.spd*dt;if(!blocked(P.x+vx,P.z))P.x+=vx;if(!blocked(P.x,P.z+vz))P.z+=vz}}
+    const ph=stepPhase;stepPhase+=P.spd*dt*1.9;if(Math.floor(stepPhase/Math.PI)!==Math.floor(ph/Math.PI)&&P.spd>.5)stepJolt();
+    cam.quaternion.copy(CR.q);cam.rotateX(-CR.jp*.6);cam.rotateZ(tilt*.4+CR.jr);
+    _v.set(1,0,0).applyQuaternion(CR.q);cam.position.set(P.x+_v.x*CR.jx*.6,1.55+CR.jy,P.z+_v.z*CR.jx*.6);
+  }else if(MODE==='desk'||MODE===null){
+    if(!paused&&MODE==='desk'){
+      let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+      const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}const run=keys.ShiftLeft||keys.ShiftRight;const target=(run?3.6:1.9)*Math.min(1,l);P.spd+=(target-P.spd)*Math.min(1,dt*8);
+      if(l>.01){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);const vx=(fx*f+rx*s)/Math.max(l,1e-3)*P.spd*dt,vz=(fz*f+rz*s)/Math.max(l,1e-3)*P.spd*dt;
+        if(!blocked(P.x+vx,P.z))P.x+=vx;if(!blocked(P.x,P.z+vz))P.z+=vz}
+      const ph=stepPhase;stepPhase+=P.spd*dt*1.9;if(Math.floor(stepPhase/Math.PI)!==Math.floor(ph/Math.PI)&&P.spd>.5)stepJolt();
+      CR.strafe=s*P.spd}else P.spd=0;
+    // handheld camera rig: lags behind your aim and overshoots, steps jolt it, it leans into turns and strafes, sits a bit crooked
+    CR.vy+=((P.yaw-CR.yaw)*55-CR.vy*9.5)*sdt;CR.yaw+=CR.vy*sdt;CR.vp+=((P.pitch-CR.pitch)*55-CR.vp*9.5)*sdt;CR.pitch+=CR.vp*sdt;turn=Math.abs(CR.vy)+Math.abs(CR.vp);
+    const dec=(CR.lastSpd-P.spd)/Math.max(dt,1e-3);if(dec>2.5&&CR.lastSpd>1)CR.vjp+=dec*.006*dt*8;if(dec<-3)CR.vjp+=dec*.003*dt*8;CR.lastSpd=P.spd;
+    const tRoll=Math.max(-.12,Math.min(.12,CR.vy*.045-CR.strafe*.018));CR.roll+=(tRoll-CR.roll)*Math.min(1,dt*5);
+    const sway=(Math.sin(time*.7)*.006+Math.sin(time*1.9+1)*.004+Math.sin(time*5.3)*.0015+(Math.random()-.5)*.0012)*zs,swy=(Math.sin(time*.5+2)*.005+Math.sin(time*2.3)*.0035+Math.sin(time*6.1+3)*.0015+(Math.random()-.5)*.0012)*zs;
+    const lw=(keys.KeyE?1:0)-(keys.KeyQ?1:0);let lt=lw*.38;if(lt){const lx=P.x+Math.cos(CR.yaw)*lt*1.15,lz=P.z-Math.sin(CR.yaw)*lt*1.15;if(blocked(lx,lz))lt*=.25}CR.lean+=(lt-CR.lean)*Math.min(1,dt*7);
+    cam.position.set(P.x+Math.cos(CR.yaw)*(CR.jx+CR.lean),1.55+CR.jy-Math.abs(CR.lean)*.12,P.z-Math.sin(CR.yaw)*(CR.jx+CR.lean));
+    cam.rotation.set(CR.pitch+swy-CR.jp,CR.yaw+sway,tilt+CR.roll+CR.jx*.25+CR.jr-CR.lean*.55);
+  }
+  // focus: the lens only refocuses when you ask it to; looking at something at a different distance goes soft
+  if((CR.frame++)%4===0){ray.setFromCamera(CENTER,cam);const hit=ray.intersectObjects(scene.children,true)[0];CR.cd=hit?Math.max(.3,hit.distance):40}
+  if(CR.fdelay>0)CR.fdelay-=dt;else{CR.fv+=((CR.ft-CR.fl)*40-CR.fv*7)*sdt;CR.fl+=CR.fv*sdt}
+  CR.blur=Math.min(.5,Math.abs(Math.log(CR.cd)-CR.fl)*.45+Math.abs(CR.fv)*.12);
+  {const fk=Math.random(),l=panels[1][1];l.intensity=fk<.04?0:fk<.08?.6:2.2;panels[1][0].material.color.set(l.intensity<.1?'#334':'#f4f6e8')}
+  if(AC&&AC._rubG){const t=AC.currentTime;AC._rubG.gain.setTargetAtTime(Math.min(.09,Math.max(0,turn-1.2)*.03),t,.05);
+    AC._hissG.gain.setTargetAtTime(.012+.022*(1-Math.min(1,P.spd/2))*Math.min(1,(CR.expo-.6)/1.6),t,.6)}
+  drawOSD();
+  R.setRenderTarget(rt);R.render(scene,cam);
+  if(CR.frame%6===0){R.setRenderTarget(lumRT);R.render(lumScene,postCam);R.readRenderTargetPixels(lumRT,0,0,8,6,lumBuf);let L=0;for(let i=0;i<48;i++)L+=(lumBuf[i*4]*.3+lumBuf[i*4+1]*.59+lumBuf[i*4+2]*.11)/255;L/=48;CR.expT=Math.max(.6,Math.min(2.6,.3/(L+.02)))}
+  if(CR.expT)CR.expo+=(CR.expT-CR.expo)*Math.min(1,dt*.9);post.uniforms.expo.value=CR.expo;
+  accM.uniforms.blur.value=CR.blur;R.setRenderTarget(accA);R.render(accScene,postCam);post.uniforms.tex.value=accA.texture;const sw=accA;accA=accB;accB=sw;
+  R.setRenderTarget(null);post.uniforms.t.value=time;R.render(postScene,postCam);
+  // AR: copy the finished tape picture onto the AR view (it covers the real camera feed completely)
+  if(xrS&&frame&&xrLayer&&CR.view){const gl=R.getContext(),vp=xrLayer.getViewport(CR.view);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,xrLayer.framebuffer);
+    gl.blitFramebuffer(0,0,cv.width,cv.height,vp.x,vp.y,vp.x+vp.width,vp.y+vp.height,gl.COLOR_BUFFER_BIT,gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(R.resetState)R.resetState()}}
+requestAnimationFrame(loop);
+}
+</script></body></html>
