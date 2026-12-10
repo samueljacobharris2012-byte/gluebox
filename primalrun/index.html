@@ -221,19 +221,64 @@ const S={shot(){if(!AC)return;const t=AC.currentTime;const k=weapon==='shotgun';
   crate(){if(!AC)return;const t=AC.currentTime;noise(t,.25,700,1,.25,'lowpass',150)},spit(){if(!AC)return;const t=AC.currentTime;noise(t,.3,900,3,.1,'bandpass',300)},
   alarm(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<3;i++)tone(t+i*.35,.25,880,660,.1,'square')}};
 // ============================================================= phone link (Supabase broadcast; phone page is gun.html)
-const LINK={ch:null,ok:false,last:0,code:'',linked:false};
+// ============================================================= phone pad link v2 (Supabase broadcast; the phone page is gluebox.net/phone)
+// One pairing code is remembered on this PC, so every phone game uses the same room: switch games and the phone stays connected.
+// The phone reports raw sensors, touches, holds, a slider, crank turns and (for wheel/yoke layouts) its own wheel angles.
+const PAD={o:null,so:0,m:0,rr:[0,0,0],acc:[0,0,0],hb:{},sl:0,wh:null,last:0,linked:false,ok:false,ch:null,code:'',f:[0,1],aim0:null,cfg:{},onDown:null,onUp:null,onBtn:null,onLink:null,crank:0};
 const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-function pst(t,ok){$('pst').textContent=t;$('pst').className='s'+(ok?' ok':'')}
-function lsend(event,payload){if(LINK.ok)try{LINK.ch.send({type:'broadcast',event,payload})}catch(e){}}
-(async()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ';LINK.code=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');$('pcode').textContent=LINK.code;
-  const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'gun.html?r='+LINK.code;$('purl').textContent=url.replace(/^https?:\/\//,'');
-  try{const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){$('qr').textContent='type the code'}
+const PAD_GAMES=[{id:'ridgeline',name:'RIDGELINE',what:'steering wheel',path:'/ridgeline/'},{id:'tailwind',name:'TAILWIND',what:'plane yoke',path:'/tailwind/'},{id:'primalrun',name:'PRIMAL RUN',what:'light gun',path:'/primalrun/'},
+  {id:'bladestorm',name:'BLADE STORM',what:'sword',path:'/bladestorm/'},{id:'reeldeal',name:'REEL DEAL',what:'fishing rod',path:'/reeldeal/'},{id:'strikelane',name:'STRIKE LANE',what:'bowling ball',path:'/strikelane/'},{id:'hub',name:'ALL GAMES',what:'menu',path:'/phonegames/'}];
+function padSend(ev,p){if(PAD.ok)try{PAD.ch.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
+function padBuzz(p){padSend('buzz',{p})}
+function padLive(){return performance.now()-PAD.last<1500}
+function padSet(cfg){PAD.cfg=Object.assign({},PAD.cfg,cfg);padSend('ack',{cfg:PAD.cfg,game:PAD.game})}
+function padTake(p){if(p.o)PAD.o=p.o;PAD.so=p.so||0;if(p.rr)PAD.rr=p.rr;if(p.acc)PAD.acc=p.acc;if(p.hb)PAD.hb=p.hb;if(p.sl!=null)PAD.sl=p.sl;if(p.wh)PAD.wh=p.wh;PAD.last=performance.now()}
+function padGo(path){try{localStorage.setItem('gluebox-pad-t',Date.now())}catch(e){}location.href=path}
+function padCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';try{const c=localStorage.getItem('gluebox-pad-code'),t=+localStorage.getItem('gluebox-pad-t')||0;if(c&&/^[A-Z]{4}$/.test(c)&&Date.now()-t<12*3600e3){localStorage.setItem('gluebox-pad-t',Date.now());return c}}catch(e){}
+  const c=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');try{localStorage.setItem('gluebox-pad-code',c);localStorage.setItem('gluebox-pad-t',Date.now())}catch(e){}return c}
+async function padInit(qrEl,codeEl,urlEl,statusFn,game){PAD.game=game||'';PAD.code=padCode();codeEl&&(codeEl.textContent=PAD.code);
+  const url=location.origin+'/phone/?r='+PAD.code;urlEl&&(urlEl.textContent=url.replace(/^https?:\/\//,''));
+  if(qrEl)try{const q=qrcode(0,'M');q.addData(url);q.make();qrEl.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){qrEl.textContent='type the code'}
+  padSwitcher();
   try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
-    LINK.ch=sb.channel('primalrun-'+LINK.code,{config:{broadcast:{self:false}}});
-    LINK.ch.on('broadcast',{event:'a'},({payload})=>{aim.tx=+payload.x||0;aim.ty=+payload.y||0;aim.firing=!!payload.f;aim.src='phone';LINK.last=performance.now();if(!LINK.linked){LINK.linked=true;pst('GUN CONNECTED · pull the trigger to start',true);S.pick()}});
-    LINK.ch.on('broadcast',{event:'f'},({payload})=>{aim.tx=+payload.x||0;aim.ty=+payload.y||0;aim.x=aim.tx;aim.y=aim.ty;aim.src='phone';LINK.last=performance.now();trigger()});
-    LINK.ch.subscribe(s=>{if(s==='SUBSCRIBED'){LINK.ok=true;pst('Waiting for your phone...')}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){LINK.ok=false;pst('Link server unreachable. Open this from gluebox.net. Mouse still works.')}});
-    setInterval(()=>lsend('ack',{hp}),500)}catch(e){pst('Link server unreachable. Open this from gluebox.net. Mouse still works.')}})();
+    PAD.ch=sb.channel('pad-'+PAD.code,{config:{broadcast:{self:false}}});
+    PAD.ch.on('broadcast',{event:'p'},({payload})=>{padTake(payload);PAD.m=payload.m;PAD.crank+=payload.cr||0;PAD.onP&&PAD.onP(payload);if(!PAD.linked){PAD.linked=true;statusFn&&statusFn('PHONE CONNECTED',true);PAD.onLink&&PAD.onLink()}});
+    PAD.ch.on('broadcast',{event:'d'},({payload})=>{padTake(payload);PAD.m=1;PAD.onDown&&PAD.onDown(payload)});
+    PAD.ch.on('broadcast',{event:'u'},({payload})=>{padTake(payload);PAD.m=0;PAD.onUp&&PAD.onUp(payload)});
+    PAD.ch.on('broadcast',{event:'b'},({payload})=>{padTake(payload);PAD.onBtn&&PAD.onBtn(payload.id,payload)});
+    PAD.ch.on('broadcast',{event:'nav'},({payload})=>{const g=PAD_GAMES.find(g=>g.id===(payload&&payload.id));if(g&&g.id!==PAD.game)padGo(g.path)});
+    PAD.ch.subscribe(s=>{if(s==='SUBSCRIBED'){PAD.ok=true;statusFn&&statusFn('Waiting for your phone...');padSend('ack',{cfg:PAD.cfg,game:PAD.game})}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){PAD.ok=false;statusFn&&statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}});
+    setInterval(()=>padSend('ack',{cfg:PAD.cfg,game:PAD.game}),500)}catch(e){statusFn&&statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}}
+// a row of buttons in the game's menu to jump to the other phone games (the phone stays connected), and the G key opens it any time
+function padSwitcher(){const host=document.getElementById('menu');if(host&&!document.getElementById('padGames')){const d=document.createElement('div');d.id='padGames';d.style.cssText='display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px;margin-top:4px';
+    const l=document.createElement('div');l.textContent='OTHER PHONE GAMES (your phone stays connected)';l.style.cssText='width:100%;text-align:center;font:700 13px system-ui,sans-serif;letter-spacing:2px;opacity:.65';d.appendChild(l);
+    for(const g of PAD_GAMES){if(g.id===PAD.game)continue;const b=document.createElement('button');b.textContent=g.name;b.title=g.what;b.style.cssText='font:800 15px system-ui,sans-serif;letter-spacing:1px;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #ffffff55;background:#ffffff12;color:#fff;cursor:pointer';b.addEventListener('click',e=>{e.stopPropagation();padGo(g.path)});d.appendChild(b)}host.appendChild(d)}
+  if(!PAD.keyHooked){PAD.keyHooked=true;addEventListener('keydown',e=>{if(e.code==='KeyG'&&e.shiftKey){const m=document.getElementById('menu');if(m){m.style.display='flex';document.exitPointerLock&&document.exitPointerLock()}}})}}
+// the phone's axes in the earth frame (x east, y north, z up): R = Rz(alpha) Rx(beta) Ry(gamma)
+function padAxes(){if(!PAD.o)return null;const D=Math.PI/180,[a,b,g]=PAD.o.map(v=>v*D);const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  const X=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg],Y=[-sa*cb,ca*cb,sb],Z=[ca*sg+sa*sb*cg,sa*sg-ca*sb*cg,cb*cg];const k=((PAD.so%360)+360)%360,neg=v=>v.map(x=>-x);
+  // U = the top of the screen as you see it, Rt = its right edge, Z = out of the screen toward your face; X/Y are the raw device axes
+  const U=k===90?X:k===270?neg(X):k===180?neg(Y):Y,Rt=k===90?neg(Y):k===270?Y:k===180?neg(X):X;return{U,Rt,Z,B:neg(Z),X,Y}}
+// remember which way the PC screen is: the horizontal direction of one phone axis right now
+function padCal(axis){const ax=padAxes();if(!ax)return false;const v=ax[axis];const l=Math.hypot(v[0],v[1]);if(l<.2)return false;PAD.f=[v[0]/l,v[1]/l];return true}
+// an earth-frame vector as a scene vector: -z is toward the PC screen, +y is up
+function padScene(v,out){const f=PAD.f,r=[f[1],-f[0]];return out.set(v[0]*r[0]+v[1]*r[1],v[2],-(v[0]*f[0]+v[1]*f[1]))}
+// light-gun aiming: where the top edge points, relative to where it pointed when calibrated (screen units, about -1..1)
+function padAimAngles(){const ax=padAxes();if(!ax)return null;const d=ax.U;return{h:Math.atan2(d[0],d[1]),e:Math.asin(Math.max(-1,Math.min(1,d[2])))}}
+function padCalAim(){const a=padAimAngles();if(a)PAD.aim0=a;return !!a}
+function padAim(degX=24,degY=15){const a=padAimAngles();if(!a)return null;if(!PAD.aim0)PAD.aim0=a;let dh=a.h-PAD.aim0.h;while(dh>Math.PI)dh-=2*Math.PI;while(dh<-Math.PI)dh+=2*Math.PI;const D=Math.PI/180;return{x:dh/(degX*D),y:(a.e-PAD.aim0.e)/(degY*D)}}
+
+// Primal Run on the shared phone pad: the whole phone is the trigger, aim comes from where its top edge points
+const LINK={get last(){return PAD.last},get linked(){return PAD.linked}};
+function pst(t,ok){$('pst').textContent=t;$('pst').className='s'+(ok?' ok':'')}
+function lsend(event,payload){if(event==='buzz')padBuzz(payload.ms);else if(event==='hurt')padBuzz([180,60,120])}
+PAD.cfg={big:'FIRE',acc:'#ffd21a',hint:'Hold the phone flat like a gun, top edge at the screen. Point at the middle and tap AIM CENTER. Touch anywhere to shoot, aim off screen to reload.',btns:[{id:'cal',label:'AIM CENTER'},{id:'start',label:'START'}]};
+PAD.onP=p=>{const a=padAim(24,15);if(a){aim.tx=clamp(a.x,-1.6,1.6);aim.ty=clamp(a.y,-1.6,1.6);aim.src='phone'}aim.firing=!!p.m};
+PAD.onDown=()=>{const a=padAim(24,15);if(a){aim.tx=aim.x=clamp(a.x,-1.6,1.6);aim.ty=aim.y=clamp(a.y,-1.6,1.6)}aim.src='phone';aim.firing=true;trigger()};
+PAD.onUp=()=>{aim.firing=false};
+PAD.onBtn=id=>{if(id==='cal'){padCalAim();padBuzz(60);say('AIM CENTERED','',1)}if(id==='start'&&(state==='menu'||state==='over'||state==='win'))startGame()};
+PAD.onLink=()=>{padCalAim();pst('GUN CONNECTED · point at the middle, tap AIM CENTER, then pull the trigger',true);S.pick()};
+padInit($('qr'),$('pcode'),$('purl'),pst,'primalrun');
 // mouse / touch fallback: the pointer is the crosshair
 addEventListener('pointermove',e=>{if(performance.now()-LINK.last<1500)return;aim.src='mouse';aim.tx=aim.x=(e.clientX/innerWidth)*2-1;aim.ty=aim.y=1-(e.clientY/innerHeight)*2});
 addEventListener('pointerdown',e=>{if(state!=='play'&&state!=='cont')return;if(e.target.closest&&e.target.closest('button'))return;if(performance.now()-LINK.last<1500)return;aim.src='mouse';aim.tx=aim.x=(e.clientX/innerWidth)*2-1;aim.ty=aim.y=1-(e.clientY/innerHeight)*2;aim.firing=true;trigger()});

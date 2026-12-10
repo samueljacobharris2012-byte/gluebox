@@ -14,16 +14,19 @@ h2{font-weight:900;font-size:22px;letter-spacing:3px;margin:34px 24px 14px;opaci
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;max-width:1180px;margin:0 auto;padding:0 20px}
 a.card{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:#fff;background:#181b2a;border:2px solid #ffffff14;border-radius:18px;padding:18px;transition:transform .15s,border-color .15s}
 a.card:hover,a.card:focus-visible{transform:translateY(-3px);border-color:var(--a);outline:none}
+.pairbox{display:inline-flex;gap:20px;align-items:center;margin-top:20px;background:#000a;border:2px solid #4af0b055;border-radius:16px;padding:14px 20px;text-align:left}#qr{background:#fff;padding:8px;border-radius:8px;width:150px;height:150px}#qr svg{width:134px;height:134px;display:block}.pairbox .t{font-size:13px;letter-spacing:2px;font-weight:700;opacity:.8}.pairbox .code{font-weight:900;font-size:48px;letter-spacing:10px;color:#4af0b0}.pairbox .u{font-size:12px;opacity:.6}.pairbox .s{font-weight:700;color:#ffd38a;margin-top:4px}.pairbox .s.ok{color:#5aff9a}#padGames{display:none!important}
 a.card svg{width:84px;height:84px}a.card b{font-size:26px;font-weight:900;color:var(--a)}a.card span{font-size:15px;line-height:1.4;opacity:.85}a.card i{font-style:normal;font-size:13px;letter-spacing:2px;font-weight:700;opacity:.6}
 footer{text-align:center;padding:40px 20px 60px;font-size:15px;opacity:.65;line-height:1.5}
 @media (prefers-reduced-motion:reduce){a.card{transition:none}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&display=swap" rel="stylesheet">
 </head><body>
-<header><h1>PHONE GAMES</h1><p>Your PC is the screen. Your phone is the controller: a steering wheel, a light gun, a sword, a fishing rod, a bowling ball. Open a game on your PC, scan the QR code with your phone, done.</p></header>
+<header><h1>PHONE GAMES</h1><p>Your PC is the screen. Your phone is the controller: a steering wheel, a plane yoke, a light gun, a sword, a fishing rod, a bowling ball. Pair once here or in any game; after that you can hop between games and the phone stays connected. You can even pick games from the phone's GAMES button.</p>
+<div id="menu" class="pairbox"><div id="qr"></div><div><div class="t">SCAN WITH YOUR PHONE</div><div class="code" id="pcode">----</div><div class="u" id="purl"></div><div class="s" id="pst">Starting link...</div></div></div></header>
 <h2>PHONE + PC</h2>
 <div class="grid">
  <a class="card" href="/ridgeline/" style="--a:#ff8a2a"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#ff8a2a" stroke-width="9"/><circle cx="50" cy="50" r="10" fill="#ff8a2a"/><path d="M14 50h26M60 50h26M50 60v28" stroke="#ff8a2a" stroke-width="8"/></svg><i>PHONE = STEERING WHEEL</i><b>RIDGELINE</b><span>Off-road trucks, a mountain, a lake, an airstrip, AI races, delivery jobs and a garage. Flick the phone up to jump.</span></a>
+ <a class="card" href="/tailwind/" style="--a:#5ad0ff"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8 L56 40 L92 56 L92 62 L56 54 L54 80 L66 88 L66 92 L50 88 L34 92 L34 88 L46 80 L44 54 L8 62 L8 56 L44 40Z" fill="#5ad0ff"/></svg><i>PHONE = PLANE YOKE</i><b>TAILWIND</b><span>Fly a tiny bush plane, a stunt biplane, a cargo plane, a jumbo airliner or a fighter jet. Rings, landings, a carrier.</span></a>
  <a class="card" href="/primalrun/" style="--a:#ffd21a"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="#ffd21a" stroke-width="7"/><path d="M50 8v24M50 68v24M8 50h24M68 50h24" stroke="#ffd21a" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="6" fill="#e8321a"/></svg><i>PHONE = LIGHT GUN</i><b>PRIMAL RUN</b><span>An arcade jeep ride through a dinosaur park. Point the phone at the screen, the whole phone is the trigger.</span></a>
  <a class="card" href="/bladestorm/" style="--a:#ff5ac8"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M78 10 L36 60 L42 66 L86 16Z" fill="#ff5ac8"/><path d="M30 56l16 16" stroke="#c8a040" stroke-width="7" stroke-linecap="round"/><path d="M34 70 L16 88" stroke="#6a3a7a" stroke-width="9" stroke-linecap="round"/><circle cx="66" cy="66" r="12" fill="#2a7a2a"/><path d="M54 66h24" stroke="#ff3a4a" stroke-width="4"/></svg><i>PHONE = SWORD</i><b>BLADE STORM</b><span>Slice fruit that flies at you on the beat in a neon night dojo. Don't touch the bombs.</span></a>
  <a class="card" href="/reeldeal/" style="--a:#ffb04a"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 86 Q40 40 84 14" fill="none" stroke="#ffb04a" stroke-width="6" stroke-linecap="round"/><path d="M84 14 L84 64" stroke="#fff4e0" stroke-width="2"/><circle cx="84" cy="70" r="7" fill="#e8321a"/><path d="M77 70h14" stroke="#fff" stroke-width="3"/><circle cx="26" cy="70" r="7" fill="none" stroke="#b8bcc0" stroke-width="4"/></svg><i>PHONE = FISHING ROD</i><b>REEL DEAL</b><span>Flick to cast off a sunset dock, jerk up to hook, crank the reel on your phone. Nine fish to collect, one legend.</span></a>
@@ -36,4 +39,59 @@ footer{text-align:center;padding:40px 20px 60px;font-size:15px;opacity:.65;line-
  <a class="card" href="/starhelm/" style="--a:#5ab0ff"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 12 L60 54 L86 66 L60 70 L50 88 L40 70 L14 66 L40 54Z" fill="#5ab0ff"/></svg><i>PHONE = YOKE</i><b>STARHELM</b><span>Fly a starship by tilting your phone like a yoke.</span></a>
 </div>
 <footer>Phone link works when the game is opened from gluebox.net in Chrome. If a game can't find your phone, open the page your QR code points to and type the 4-letter code.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{const $=id=>document.getElementById(id);
+// ============================================================= phone pad link v2 (Supabase broadcast; the phone page is gluebox.net/phone)
+// One pairing code is remembered on this PC, so every phone game uses the same room: switch games and the phone stays connected.
+// The phone reports raw sensors, touches, holds, a slider, crank turns and (for wheel/yoke layouts) its own wheel angles.
+const PAD={o:null,so:0,m:0,rr:[0,0,0],acc:[0,0,0],hb:{},sl:0,wh:null,last:0,linked:false,ok:false,ch:null,code:'',f:[0,1],aim0:null,cfg:{},onDown:null,onUp:null,onBtn:null,onLink:null,crank:0};
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+const PAD_GAMES=[{id:'ridgeline',name:'RIDGELINE',what:'steering wheel',path:'/ridgeline/'},{id:'tailwind',name:'TAILWIND',what:'plane yoke',path:'/tailwind/'},{id:'primalrun',name:'PRIMAL RUN',what:'light gun',path:'/primalrun/'},
+  {id:'bladestorm',name:'BLADE STORM',what:'sword',path:'/bladestorm/'},{id:'reeldeal',name:'REEL DEAL',what:'fishing rod',path:'/reeldeal/'},{id:'strikelane',name:'STRIKE LANE',what:'bowling ball',path:'/strikelane/'},{id:'hub',name:'ALL GAMES',what:'menu',path:'/phonegames/'}];
+function padSend(ev,p){if(PAD.ok)try{PAD.ch.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
+function padBuzz(p){padSend('buzz',{p})}
+function padLive(){return performance.now()-PAD.last<1500}
+function padSet(cfg){PAD.cfg=Object.assign({},PAD.cfg,cfg);padSend('ack',{cfg:PAD.cfg,game:PAD.game})}
+function padTake(p){if(p.o)PAD.o=p.o;PAD.so=p.so||0;if(p.rr)PAD.rr=p.rr;if(p.acc)PAD.acc=p.acc;if(p.hb)PAD.hb=p.hb;if(p.sl!=null)PAD.sl=p.sl;if(p.wh)PAD.wh=p.wh;PAD.last=performance.now()}
+function padGo(path){try{localStorage.setItem('gluebox-pad-t',Date.now())}catch(e){}location.href=path}
+function padCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';try{const c=localStorage.getItem('gluebox-pad-code'),t=+localStorage.getItem('gluebox-pad-t')||0;if(c&&/^[A-Z]{4}$/.test(c)&&Date.now()-t<12*3600e3){localStorage.setItem('gluebox-pad-t',Date.now());return c}}catch(e){}
+  const c=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');try{localStorage.setItem('gluebox-pad-code',c);localStorage.setItem('gluebox-pad-t',Date.now())}catch(e){}return c}
+async function padInit(qrEl,codeEl,urlEl,statusFn,game){PAD.game=game||'';PAD.code=padCode();codeEl&&(codeEl.textContent=PAD.code);
+  const url=location.origin+'/phone/?r='+PAD.code;urlEl&&(urlEl.textContent=url.replace(/^https?:\/\//,''));
+  if(qrEl)try{const q=qrcode(0,'M');q.addData(url);q.make();qrEl.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){qrEl.textContent='type the code'}
+  padSwitcher();
+  try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+    PAD.ch=sb.channel('pad-'+PAD.code,{config:{broadcast:{self:false}}});
+    PAD.ch.on('broadcast',{event:'p'},({payload})=>{padTake(payload);PAD.m=payload.m;PAD.crank+=payload.cr||0;PAD.onP&&PAD.onP(payload);if(!PAD.linked){PAD.linked=true;statusFn&&statusFn('PHONE CONNECTED',true);PAD.onLink&&PAD.onLink()}});
+    PAD.ch.on('broadcast',{event:'d'},({payload})=>{padTake(payload);PAD.m=1;PAD.onDown&&PAD.onDown(payload)});
+    PAD.ch.on('broadcast',{event:'u'},({payload})=>{padTake(payload);PAD.m=0;PAD.onUp&&PAD.onUp(payload)});
+    PAD.ch.on('broadcast',{event:'b'},({payload})=>{padTake(payload);PAD.onBtn&&PAD.onBtn(payload.id,payload)});
+    PAD.ch.on('broadcast',{event:'nav'},({payload})=>{const g=PAD_GAMES.find(g=>g.id===(payload&&payload.id));if(g&&g.id!==PAD.game)padGo(g.path)});
+    PAD.ch.subscribe(s=>{if(s==='SUBSCRIBED'){PAD.ok=true;statusFn&&statusFn('Waiting for your phone...');padSend('ack',{cfg:PAD.cfg,game:PAD.game})}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){PAD.ok=false;statusFn&&statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}});
+    setInterval(()=>padSend('ack',{cfg:PAD.cfg,game:PAD.game}),500)}catch(e){statusFn&&statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}}
+// a row of buttons in the game's menu to jump to the other phone games (the phone stays connected), and the G key opens it any time
+function padSwitcher(){const host=document.getElementById('menu');if(host&&!document.getElementById('padGames')){const d=document.createElement('div');d.id='padGames';d.style.cssText='display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px;margin-top:4px';
+    const l=document.createElement('div');l.textContent='OTHER PHONE GAMES (your phone stays connected)';l.style.cssText='width:100%;text-align:center;font:700 13px system-ui,sans-serif;letter-spacing:2px;opacity:.65';d.appendChild(l);
+    for(const g of PAD_GAMES){if(g.id===PAD.game)continue;const b=document.createElement('button');b.textContent=g.name;b.title=g.what;b.style.cssText='font:800 15px system-ui,sans-serif;letter-spacing:1px;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #ffffff55;background:#ffffff12;color:#fff;cursor:pointer';b.addEventListener('click',e=>{e.stopPropagation();padGo(g.path)});d.appendChild(b)}host.appendChild(d)}
+  if(!PAD.keyHooked){PAD.keyHooked=true;addEventListener('keydown',e=>{if(e.code==='KeyG'&&e.shiftKey){const m=document.getElementById('menu');if(m){m.style.display='flex';document.exitPointerLock&&document.exitPointerLock()}}})}}
+// the phone's axes in the earth frame (x east, y north, z up): R = Rz(alpha) Rx(beta) Ry(gamma)
+function padAxes(){if(!PAD.o)return null;const D=Math.PI/180,[a,b,g]=PAD.o.map(v=>v*D);const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  const X=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg],Y=[-sa*cb,ca*cb,sb],Z=[ca*sg+sa*sb*cg,sa*sg-ca*sb*cg,cb*cg];const k=((PAD.so%360)+360)%360,neg=v=>v.map(x=>-x);
+  // U = the top of the screen as you see it, Rt = its right edge, Z = out of the screen toward your face; X/Y are the raw device axes
+  const U=k===90?X:k===270?neg(X):k===180?neg(Y):Y,Rt=k===90?neg(Y):k===270?Y:k===180?neg(X):X;return{U,Rt,Z,B:neg(Z),X,Y}}
+// remember which way the PC screen is: the horizontal direction of one phone axis right now
+function padCal(axis){const ax=padAxes();if(!ax)return false;const v=ax[axis];const l=Math.hypot(v[0],v[1]);if(l<.2)return false;PAD.f=[v[0]/l,v[1]/l];return true}
+// an earth-frame vector as a scene vector: -z is toward the PC screen, +y is up
+function padScene(v,out){const f=PAD.f,r=[f[1],-f[0]];return out.set(v[0]*r[0]+v[1]*r[1],v[2],-(v[0]*f[0]+v[1]*f[1]))}
+// light-gun aiming: where the top edge points, relative to where it pointed when calibrated (screen units, about -1..1)
+function padAimAngles(){const ax=padAxes();if(!ax)return null;const d=ax.U;return{h:Math.atan2(d[0],d[1]),e:Math.asin(Math.max(-1,Math.min(1,d[2])))}}
+function padCalAim(){const a=padAimAngles();if(a)PAD.aim0=a;return !!a}
+function padAim(degX=24,degY=15){const a=padAimAngles();if(!a)return null;if(!PAD.aim0)PAD.aim0=a;let dh=a.h-PAD.aim0.h;while(dh>Math.PI)dh-=2*Math.PI;while(dh<-Math.PI)dh+=2*Math.PI;const D=Math.PI/180;return{x:dh/(degX*D),y:(a.e-PAD.aim0.e)/(degY*D)}}
+
+PAD.cfg={big:'PICK A GAME',hint:'Tap GAMES at the top of your phone, or click a game on the PC. Your phone stays connected when you switch.',btns:[]};
+padInit($('qr'),$('pcode'),$('purl'),(t,ok)=>{$('pst').textContent=t;$('pst').className='s'+(ok?' ok':'')},'hub');
+// clicking a card keeps the same pairing code
+document.querySelectorAll('a.card').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();padGo(a.getAttribute('href'))}))}
+</script>
 </body></html>

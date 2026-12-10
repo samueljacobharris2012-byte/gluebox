@@ -646,27 +646,70 @@ function go(mode){audioInit();MODE=mode;const first=state==='menu';state='play';
 $('bPlay').addEventListener('click',()=>go(RW.linked?'remote':'desk'));$('bTouch').addEventListener('click',()=>go('touch'));
 $('bTilt').addEventListener('click',()=>{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{});go('tilt');
   setTimeout(()=>{if(MODE==='tilt'&&!GY.have&&state==='play'){MODE='touch';swEl.style.display='block';say('NO MOTION DATA HERE','Using the touch slider. Open it from your site in Chrome to steer with the phone.',5)}},1500)});
-// ============================================================= phone wheel link (Supabase broadcast, phone page is wheel.html)
-const RW={a:0,h:0,p:0,last:0,linked:false,ch:null,ok:false,code:'',tilt:false};try{RW.tilt=localStorage.getItem('ridgeline-tiltped')==='1'}catch(e){}
+// ============================================================= phone pad link v2 (Supabase broadcast; the phone page is gluebox.net/phone)
+// One pairing code is remembered on this PC, so every phone game uses the same room: switch games and the phone stays connected.
+// The phone reports raw sensors, touches, holds, a slider, crank turns and (for wheel/yoke layouts) its own wheel angles.
+const PAD={o:null,so:0,m:0,rr:[0,0,0],acc:[0,0,0],hb:{},sl:0,wh:null,last:0,linked:false,ok:false,ch:null,code:'',f:[0,1],aim0:null,cfg:{},onDown:null,onUp:null,onBtn:null,onLink:null,crank:0};
 const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-const tpBtn=()=>{$('bTiltPed').textContent=RW.tilt?'PEDALS: TILT PHONE FORWARD / BACK':'PEDALS: BUTTONS';$('bTiltPed').classList.toggle('on',RW.tilt)};tpBtn();
-$('bTiltPed').addEventListener('click',()=>{RW.tilt=!RW.tilt;try{localStorage.setItem('ridgeline-tiltped',RW.tilt?'1':'0')}catch(e){}tpBtn();beep(900,.04)});
-function pst(t,ok){$('pst').textContent=t;$('pst').className='ps'+(ok?' ok':'')}
-$('bLink').addEventListener('click',async()=>{audioInit();$('pair').style.display='flex';menu.classList.add('pairing');$('bLink').style.display='none';if(RW.ch)return;
-  const A='ABCDEFGHJKLMNPQRSTUVWXYZ';RW.code=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');$('pcode').textContent=RW.code;
-  const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'wheel.html?r='+RW.code;$('purl').textContent=url.replace(/^https?:\/\//,'');
-  try{const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){$('qr').textContent='QR unavailable, type the code'}
+const PAD_GAMES=[{id:'ridgeline',name:'RIDGELINE',what:'steering wheel',path:'/ridgeline/'},{id:'tailwind',name:'TAILWIND',what:'plane yoke',path:'/tailwind/'},{id:'primalrun',name:'PRIMAL RUN',what:'light gun',path:'/primalrun/'},
+  {id:'bladestorm',name:'BLADE STORM',what:'sword',path:'/bladestorm/'},{id:'reeldeal',name:'REEL DEAL',what:'fishing rod',path:'/reeldeal/'},{id:'strikelane',name:'STRIKE LANE',what:'bowling ball',path:'/strikelane/'},{id:'hub',name:'ALL GAMES',what:'menu',path:'/phonegames/'}];
+function padSend(ev,p){if(PAD.ok)try{PAD.ch.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
+function padBuzz(p){padSend('buzz',{p})}
+function padLive(){return performance.now()-PAD.last<1500}
+function padSet(cfg){PAD.cfg=Object.assign({},PAD.cfg,cfg);padSend('ack',{cfg:PAD.cfg,game:PAD.game})}
+function padTake(p){if(p.o)PAD.o=p.o;PAD.so=p.so||0;if(p.rr)PAD.rr=p.rr;if(p.acc)PAD.acc=p.acc;if(p.hb)PAD.hb=p.hb;if(p.sl!=null)PAD.sl=p.sl;if(p.wh)PAD.wh=p.wh;PAD.last=performance.now()}
+function padGo(path){try{localStorage.setItem('gluebox-pad-t',Date.now())}catch(e){}location.href=path}
+function padCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';try{const c=localStorage.getItem('gluebox-pad-code'),t=+localStorage.getItem('gluebox-pad-t')||0;if(c&&/^[A-Z]{4}$/.test(c)&&Date.now()-t<12*3600e3){localStorage.setItem('gluebox-pad-t',Date.now());return c}}catch(e){}
+  const c=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');try{localStorage.setItem('gluebox-pad-code',c);localStorage.setItem('gluebox-pad-t',Date.now())}catch(e){}return c}
+async function padInit(qrEl,codeEl,urlEl,statusFn,game){PAD.game=game||'';PAD.code=padCode();codeEl&&(codeEl.textContent=PAD.code);
+  const url=location.origin+'/phone/?r='+PAD.code;urlEl&&(urlEl.textContent=url.replace(/^https?:\/\//,''));
+  if(qrEl)try{const q=qrcode(0,'M');q.addData(url);q.make();qrEl.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){qrEl.textContent='type the code'}
+  padSwitcher();
   try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
-    RW.ch=sb.channel('ridgeline-wheel-'+RW.code,{config:{broadcast:{self:false}}});
-    RW.ch.on('broadcast',{event:'w'},({payload})=>{RW.a=clamp(+payload.a||0,-1.6,1.6);RW.h=payload.h?1:0;RW.g=payload.g?1:0;RW.b=payload.b?1:0;RW.d=payload.d?1:0;RW.p=+payload.p||0;RW.l=+payload.l||0;RW.last=performance.now();
-      if(!RW.linked){RW.linked=true;pst('PHONE CONNECTED · starting...',true);beep(900,.08);setTimeout(()=>{if(state!=='play')go('remote')},700)}});
-    RW.ch.on('broadcast',{event:'b'},({payload})=>{const k=payload&&payload.k;RW.last=performance.now();if(state!=='play')return;if(k==='jump')jump();else if(k==='reset')resetTruck();else if(k==='lights')toggleLights();else if(k==='cam')cycleCam()});
-    RW.ch.subscribe(st=>{if(st==='SUBSCRIBED'){RW.ok=true;pst('Waiting for your phone...')}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){RW.ok=false;pst('Could not reach the link server. Open this from gluebox.net.')}});
-    setInterval(()=>{if(RW.ok)try{RW.ch.send({type:'broadcast',event:'ack',payload:{tilt:RW.tilt?1:0}})}catch(e){}},400)}
-  catch(e){pst('Could not reach the link server. Open this from gluebox.net.')}});
+    PAD.ch=sb.channel('pad-'+PAD.code,{config:{broadcast:{self:false}}});
+    PAD.ch.on('broadcast',{event:'p'},({payload})=>{padTake(payload);PAD.m=payload.m;PAD.crank+=payload.cr||0;PAD.onP&&PAD.onP(payload);if(!PAD.linked){PAD.linked=true;statusFn&&statusFn('PHONE CONNECTED',true);PAD.onLink&&PAD.onLink()}});
+    PAD.ch.on('broadcast',{event:'d'},({payload})=>{padTake(payload);PAD.m=1;PAD.onDown&&PAD.onDown(payload)});
+    PAD.ch.on('broadcast',{event:'u'},({payload})=>{padTake(payload);PAD.m=0;PAD.onUp&&PAD.onUp(payload)});
+    PAD.ch.on('broadcast',{event:'b'},({payload})=>{padTake(payload);PAD.onBtn&&PAD.onBtn(payload.id,payload)});
+    PAD.ch.on('broadcast',{event:'nav'},({payload})=>{const g=PAD_GAMES.find(g=>g.id===(payload&&payload.id));if(g&&g.id!==PAD.game)padGo(g.path)});
+    PAD.ch.subscribe(s=>{if(s==='SUBSCRIBED'){PAD.ok=true;statusFn&&statusFn('Waiting for your phone...');padSend('ack',{cfg:PAD.cfg,game:PAD.game})}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){PAD.ok=false;statusFn&&statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}});
+    setInterval(()=>padSend('ack',{cfg:PAD.cfg,game:PAD.game}),500)}catch(e){statusFn&&statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}}
+// a row of buttons in the game's menu to jump to the other phone games (the phone stays connected), and the G key opens it any time
+function padSwitcher(){const host=document.getElementById('menu');if(host&&!document.getElementById('padGames')){const d=document.createElement('div');d.id='padGames';d.style.cssText='display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px;margin-top:4px';
+    const l=document.createElement('div');l.textContent='OTHER PHONE GAMES (your phone stays connected)';l.style.cssText='width:100%;text-align:center;font:700 13px system-ui,sans-serif;letter-spacing:2px;opacity:.65';d.appendChild(l);
+    for(const g of PAD_GAMES){if(g.id===PAD.game)continue;const b=document.createElement('button');b.textContent=g.name;b.title=g.what;b.style.cssText='font:800 15px system-ui,sans-serif;letter-spacing:1px;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #ffffff55;background:#ffffff12;color:#fff;cursor:pointer';b.addEventListener('click',e=>{e.stopPropagation();padGo(g.path)});d.appendChild(b)}host.appendChild(d)}
+  if(!PAD.keyHooked){PAD.keyHooked=true;addEventListener('keydown',e=>{if(e.code==='KeyG'&&e.shiftKey){const m=document.getElementById('menu');if(m){m.style.display='flex';document.exitPointerLock&&document.exitPointerLock()}}})}}
+// the phone's axes in the earth frame (x east, y north, z up): R = Rz(alpha) Rx(beta) Ry(gamma)
+function padAxes(){if(!PAD.o)return null;const D=Math.PI/180,[a,b,g]=PAD.o.map(v=>v*D);const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  const X=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg],Y=[-sa*cb,ca*cb,sb],Z=[ca*sg+sa*sb*cg,sa*sg-ca*sb*cg,cb*cg];const k=((PAD.so%360)+360)%360,neg=v=>v.map(x=>-x);
+  // U = the top of the screen as you see it, Rt = its right edge, Z = out of the screen toward your face; X/Y are the raw device axes
+  const U=k===90?X:k===270?neg(X):k===180?neg(Y):Y,Rt=k===90?neg(Y):k===270?Y:k===180?neg(X):X;return{U,Rt,Z,B:neg(Z),X,Y}}
+// remember which way the PC screen is: the horizontal direction of one phone axis right now
+function padCal(axis){const ax=padAxes();if(!ax)return false;const v=ax[axis];const l=Math.hypot(v[0],v[1]);if(l<.2)return false;PAD.f=[v[0]/l,v[1]/l];return true}
+// an earth-frame vector as a scene vector: -z is toward the PC screen, +y is up
+function padScene(v,out){const f=PAD.f,r=[f[1],-f[0]];return out.set(v[0]*r[0]+v[1]*r[1],v[2],-(v[0]*f[0]+v[1]*f[1]))}
+// light-gun aiming: where the top edge points, relative to where it pointed when calibrated (screen units, about -1..1)
+function padAimAngles(){const ax=padAxes();if(!ax)return null;const d=ax.U;return{h:Math.atan2(d[0],d[1]),e:Math.asin(Math.max(-1,Math.min(1,d[2])))}}
+function padCalAim(){const a=padAimAngles();if(a)PAD.aim0=a;return !!a}
+function padAim(degX=24,degY=15){const a=padAimAngles();if(!a)return null;if(!PAD.aim0)PAD.aim0=a;let dh=a.h-PAD.aim0.h;while(dh>Math.PI)dh-=2*Math.PI;while(dh<-Math.PI)dh+=2*Math.PI;const D=Math.PI/180;return{x:dh/(degX*D),y:(a.e-PAD.aim0.e)/(degY*D)}}
+
+// ============================================================= Ridgeline on the shared phone pad: the phone shows a wheel, pedals and a horn
+const RW={a:0,h:0,p:0,l:0,g:0,b:0,d:0,last:0,linked:false,tilt:false};try{RW.tilt=localStorage.getItem('ridgeline-tiltped')==='1'}catch(e){}
+function rwCfg(){return{layout:'wheel',style:'wheel',acc:'#ff8a2a',tiltBar:RW.tilt,hint:'',holds:[{id:'brake',label:'BRAKE',side:'L',color:'#ff3a1a'},{id:'drift',label:'DRIFT',side:'L',color:'#ff5ac8'},{id:'gas',label:'GAS',side:'R',color:'#3ad03a',tall:1},{id:'horn',label:'HORN',side:'R',color:'#ffd21a'}],
+  btns:[{id:'start',label:'DRIVE'},{id:'reset',label:'RESET'},{id:'lights',label:'LIGHTS'},{id:'cam',label:'CAMERA'}]}}
+PAD.cfg=rwCfg();
+const tpBtn=()=>{$('bTiltPed').textContent=RW.tilt?'PEDALS: TILT PHONE FORWARD / BACK':'PEDALS: BUTTONS';$('bTiltPed').classList.toggle('on',RW.tilt)};tpBtn();
+$('bTiltPed').addEventListener('click',()=>{RW.tilt=!RW.tilt;try{localStorage.setItem('ridgeline-tiltped',RW.tilt?'1':'0')}catch(e){}tpBtn();beep(900,.04);padSet(rwCfg())});
+function pst(t,ok){$('pst').textContent=t;$('pst').className='ps'+(ok?' ok':'')}
+function showPair(){$('pair').style.display='flex';menu.classList.add('pairing');$('bLink').style.display='none'}
+PAD.onP=p=>{if(!p.wh)return;RW.a=clamp(+p.wh.a||0,-1.6,1.6);RW.p=+p.wh.p||0;RW.l=+p.wh.l||0;const h=p.hb||{};RW.g=h.gas?1:0;RW.b=h.brake?1:0;RW.d=h.drift?1:0;RW.h=h.horn?1:0;RW.last=performance.now()};
+PAD.onLink=()=>{RW.linked=true;showPair();pst('PHONE CONNECTED · tap DRIVE on the phone',true);beep(900,.08)};
+PAD.onBtn=id=>{RW.last=performance.now();if(id==='start'){if(state!=='play'){audioInit();go('remote')}return}if(state!=='play')return;if(id==='flick')jump();else if(id==='reset')resetTruck();else if(id==='lights')toggleLights();else if(id==='cam')cycleCam()};
+padInit($('qr'),$('pcode'),$('purl'),pst,'ridgeline');
+$('bLink').addEventListener('click',()=>{audioInit();showPair()});
 let rwLost=false,lookYaw=0;const _up0=new THREE.Vector3(0,1,0);const drift={pts:0,t:0,idle:0,ang:0,best:0},rum={v:0,lc:0};try{drift.best=+localStorage.getItem('ridgeline-drift')||0}catch(e){}
 // send rumble to the phone ~12 times a second while something is shaking
-setInterval(()=>{if(MODE==='remote'&&RW.ok&&state==='play'&&rum.v>.08)try{RW.ch.send({type:'broadcast',event:'rz',payload:{v:+rum.v.toFixed(2)}})}catch(e){}},80);
+setInterval(()=>{if(MODE==='remote'&&state==='play'&&rum.v>.08)padBuzz(Math.round(15+rum.v*60))},80);
 
 // ============================================================= garage UI
 let gTab='PAINT',gAng=0;
