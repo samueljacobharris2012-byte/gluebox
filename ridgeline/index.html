@@ -45,7 +45,7 @@ button{font:700 18px "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-s
   <div class="row" id="phoneRow" style="display:none"><button class="mb" id="bTilt">DRIVE (PHONE WHEEL)</button><button class="mb alt" id="bTouch">TOUCH STEERING</button></div>
   <div class="row"><button class="mb alt" id="bGarage">GARAGE</button><button class="mb alt" id="bFull">FULL SCREEN</button></div>
   <div class="msg" id="msg"></div>
-  <div class="ctl" id="ctl">W/S or arrows gas and brake/reverse · A/D steer · SPACE or SHIFT drift (handbrake) · C camera · L lights · H horn · R reset truck · ESC pause</div>
+  <div class="ctl" id="ctl">W/S or arrows gas and brake/reverse · A/D steer · SPACE or SHIFT drift (handbrake) · J jump · C camera · L lights · H horn · R reset truck · ESC pause</div>
 </div>
 <style>
 #tc{position:fixed;inset:0;z-index:6;display:none;touch-action:none}
@@ -618,7 +618,7 @@ function resetTruck(){const y=Math.max(groundY(car.p.x,car.p.z),0)+2;car.p.y=y;_
 let state='menu',MODE=null,camMode=1,rawAng=0,keys={},gear=1,shake=0,msgT=0,msgTxt='',msgSub='';
 function say(t,s,d=3){msgTxt=t;msgSub=s||'';msgT=d}
 addEventListener('contextmenu',e=>e.preventDefault());addEventListener('selectstart',e=>e.preventDefault());
-addEventListener('keydown',e=>{keys[e.code]=true;if(state!=='play'||e.repeat)return;if(e.code==='KeyC')cycleCam();if(e.code==='KeyL')toggleLights();if(e.code==='KeyR')resetTruck();if(e.code==='Escape')pause()});addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{keys[e.code]=true;if(state!=='play'||e.repeat)return;if(e.code==='KeyC')cycleCam();if(e.code==='KeyL')toggleLights();if(e.code==='KeyR')resetTruck();if(e.code==='KeyJ')jump();if(e.code==='Escape')pause()});addEventListener('keyup',e=>keys[e.code]=false);
 const cal={q:null},GY={q:new THREE.Quaternion(),have:false};const _e2=new THREE.Euler(),_q0=new THREE.Quaternion(),_q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),_zA=V(0,0,1);
 addEventListener('deviceorientation',e=>{if(e.alpha==null)return;const d=Math.PI/180;const orient=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*d;_e2.set(e.beta*d,e.alpha*d,-e.gamma*d,'YXZ');GY.q.setFromEuler(_e2);GY.q.multiply(_q1);GY.q.multiply(_q0.setFromAxisAngle(_zA,-orient));GY.have=true;if(!cal.q)cal.q=GY.q.clone()});
 function center(){if(GY.have)cal.q=GY.q.clone();beep(900,.06)}
@@ -628,6 +628,7 @@ const tap=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.st
 const SWS={x:0,id:null},swEl=$('sw'),swK=swEl.firstElementChild;swEl.addEventListener('pointerdown',e=>{e.preventDefault();SWS.id=e.pointerId;try{swEl.setPointerCapture(e.pointerId)}catch(x){}mvSw(e)});swEl.addEventListener('pointermove',e=>{if(e.pointerId===SWS.id)mvSw(e)});
 const endSw=e=>{if(e.pointerId!==SWS.id)return;SWS.id=null;SWS.x=0;swK.style.transform=''};swEl.addEventListener('pointerup',endSw);swEl.addEventListener('pointercancel',endSw);
 function mvSw(e){const r=swEl.getBoundingClientRect();SWS.x=clamp((e.clientX-r.left-r.width/2)/(r.width/2-26),-1,1);swK.style.transform=`translateX(${SWS.x*(r.width/2-26)}px)`}
+function jump(){if(state!=='play'||airT>.05)return;_up.set(0,1,0).applyQuaternion(car.q);car.v.addScaledVector(_up,7.5);car.p.addScaledVector(_up,.15);beep(500,.08);shake=.15}
 function cycleCam(){camMode=(camMode+1)%3;beep(1100,.04)}
 function toggleLights(){lightsOn=!lightsOn;for(const l of hlights)l.intensity=lightsOn?3:0;barL.intensity=lightsOn?2.5:0;for(const l of heads.concat(barLights))l.material.emissiveIntensity=lightsOn?2.5:.3;$('lgt').classList.toggle('on',lightsOn);beep(1400,.03)}
 function pause(){if(state!=='play')return;state='pause';showMenu('PAUSED','THE TRUCK WILL WAIT','KEEP DRIVING')}
@@ -659,7 +660,7 @@ $('bLink').addEventListener('click',async()=>{audioInit();$('pair').style.displa
     RW.ch=sb.channel('ridgeline-wheel-'+RW.code,{config:{broadcast:{self:false}}});
     RW.ch.on('broadcast',{event:'w'},({payload})=>{RW.a=clamp(+payload.a||0,-1.6,1.6);RW.h=payload.h?1:0;RW.g=payload.g?1:0;RW.b=payload.b?1:0;RW.d=payload.d?1:0;RW.p=+payload.p||0;RW.last=performance.now();
       if(!RW.linked){RW.linked=true;pst('PHONE CONNECTED · starting...',true);beep(900,.08);setTimeout(()=>{if(state!=='play')go('remote')},700)}});
-    RW.ch.on('broadcast',{event:'b'},({payload})=>{const k=payload&&payload.k;RW.last=performance.now();if(state!=='play')return;if(k==='reset')resetTruck();else if(k==='lights')toggleLights();else if(k==='cam')cycleCam()});
+    RW.ch.on('broadcast',{event:'b'},({payload})=>{const k=payload&&payload.k;RW.last=performance.now();if(state!=='play')return;if(k==='jump')jump();else if(k==='reset')resetTruck();else if(k==='lights')toggleLights();else if(k==='cam')cycleCam()});
     RW.ch.subscribe(st=>{if(st==='SUBSCRIBED'){RW.ok=true;pst('Waiting for your phone...')}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){RW.ok=false;pst('Could not reach the link server. Open this from gluebox.net.')}});
     setInterval(()=>{if(RW.ok)try{RW.ch.send({type:'broadcast',event:'ack',payload:{tilt:RW.tilt?1:0}})}catch(e){}},400)}
   catch(e){pst('Could not reach the link server. Open this from gluebox.net.')}});
@@ -831,6 +832,6 @@ function S_air(t){if(t>1.2)say('BIG AIR!',t.toFixed(1)+' seconds',1.6)}
 showMenu('RIDGELINE','YOUR PHONE IS THE STEERING WHEEL. GO ANYWHERE.');
 requestAnimationFrame(frame);
 const __tp=(x,z,yaw)=>{car.p.set(x,groundY(x,z)+1.6,z);car.q.setFromAxisAngle(V(0,1,0),yaw||0);car.v.set(0,0,0);car.w.set(0,0,0);camInit=false};
-window.__T={TN,race:()=>race,RACES,rivals,traffic,startRace:i=>startRace(RACES[i]),job:()=>cargo,startJob,money:()=>money,racePos,dbg:()=>({MODE,state,rawAng:+rawAng.toFixed(2),steer:+steer.toFixed(2),v:+car.v.length().toFixed(1),drift:Math.round(drift.pts),rum:+rum.v.toFixed(2),car:CARS[carIdx].name}),applyCar,sim(sec){noRender=true;for(let i=0;i<sec*60;i++)step(1/60);noRender=false},go(m){go(m||'desk')},keys,car,TB,cam:m=>camMode=m,tp(x,z,yaw){car.p.set(x,groundY(x,z)+1.6,z);car.q.setFromAxisAngle(V(0,1,0),yaw||0);car.v.set(0,0,0);car.w.set(0,0,0);camInit=false},st:()=>({x:car.p.x.toFixed(1),y:car.p.y.toFixed(2),z:car.p.z.toFixed(1),v:car.v.length().toFixed(2),up:_up.y.toFixed(2),surface})};
+window.__T={TN,jump:()=>jump(),race:()=>race,RACES,rivals,traffic,startRace:i=>startRace(RACES[i]),job:()=>cargo,startJob,money:()=>money,racePos,dbg:()=>({MODE,state,rawAng:+rawAng.toFixed(2),steer:+steer.toFixed(2),v:+car.v.length().toFixed(1),drift:Math.round(drift.pts),rum:+rum.v.toFixed(2),car:CARS[carIdx].name}),applyCar,sim(sec){noRender=true;for(let i=0;i<sec*60;i++)step(1/60);noRender=false},go(m){go(m||'desk')},keys,car,TB,cam:m=>camMode=m,tp(x,z,yaw){car.p.set(x,groundY(x,z)+1.6,z);car.q.setFromAxisAngle(V(0,1,0),yaw||0);car.v.set(0,0,0);car.w.set(0,0,0);camInit=false},st:()=>({x:car.p.x.toFixed(1),y:car.p.y.toFixed(2),z:car.p.z.toFixed(1),v:car.v.length().toFixed(2),up:_up.y.toFixed(2),surface})};
 }
 </script></body></html>

@@ -54,7 +54,7 @@ button.on{background:#ff8a2a;color:#1a0a00;border-color:#ff8a2a}
 <div class="l"><button class="ped" id="drift">DRIFT</button><button class="ped" id="brake">BRAKE</button></div>
 <div class="r"><button class="ped" id="gas">GAS</button></div>
 <div id="tilt"><i></i><b>GO</b><u>STOP</u></div>
-<div id="ang">Turn the phone to steer. Pedals here, or arrow keys on your PC.</div>
+<div id="ang">Turn the phone to steer. Flick it up fast to jump. Pedals here, or arrow keys on your PC.</div>
 <div id="start">
   <h1>WHEEL</h1>
   <p>Hold your phone sideways like a steering wheel. It will connect to the Ridgeline game on your PC.</p>
@@ -95,12 +95,16 @@ $('go').addEventListener('click',async()=>{const code=$('code').value.trim().toU
   $('start').style.display='none';status('CONNECTING...');cal.q=null;
   try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
     ch=sb.channel('ridgeline-wheel-'+code,{config:{broadcast:{self:false}}});
-    ch.on('broadcast',{event:'ack'},({payload})=>{lastAck=performance.now();const tm=!!(payload&&payload.tilt);if(tm!==tiltMode){tiltMode=tm;vib(40);$('ang').textContent=tm?'TILT PEDALS: tip the phone away to go, toward you to brake. Tap CENTER while holding it level.':'Turn the phone to steer. Pedals here, or arrow keys on your PC.'}});
+    ch.on('broadcast',{event:'ack'},({payload})=>{lastAck=performance.now();const tm=!!(payload&&payload.tilt);if(tm!==tiltMode){tiltMode=tm;vib(40);$('ang').textContent=tm?'TILT PEDALS: tip the phone away to go, toward you to brake. Tap CENTER while holding it level.':'Turn the phone to steer. Flick it up fast to jump. Pedals here, or arrow keys on your PC.'}});
     // rumble from the game: bumps, rough ground, drifting, crashes
     ch.on('broadcast',{event:'rz'},({payload})=>{const v=Math.max(0,Math.min(1,+payload.v||0));if(v>.08)vib(Math.round(15+v*60))});
     ch.subscribe(s=>{if(s==='SUBSCRIBED'){ok=true;status('WAITING FOR PC',false);send('b',{k:'hello'})}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){ok=false;status('CONNECTION LOST')}})}
   catch(e){status('COULD NOT CONNECT')}
   setTimeout(()=>{if(!GY.have)$('ang').textContent='No motion data. Open this page in Chrome from gluebox.net.'},1500)});
+// flick the phone up then down fast to jump: look for a big upward push followed by a big downward one
+let jUp=0,jCool=0;
+addEventListener('devicemotion',e=>{const a=e.acceleration,g=e.accelerationIncludingGravity;if(!a||!g||a.x==null||g.x==null)return;const gx=g.x-a.x,gy=g.y-a.y,gz=g.z-a.z,gl=Math.hypot(gx,gy,gz)||1;
+  const up=(a.x*gx+a.y*gy+a.z*gz)/gl;const now=performance.now();if(now<jCool)return;if(up>9)jUp=now;else if(up<-7&&now-jUp<380){jCool=now+900;jUp=0;send('b',{k:'jump'});vib(60)}});
 // send the wheel angle ~25 times a second; the PC answers so we can show it's linked
 let lastNotch=0;setInterval(()=>{if(GY.have&&cal.q){_r.copy(cal.q).invert().multiply(GY.q);_e.setFromQuaternion(_r,'YXZ');ang=Math.max(-1.6,Math.min(1.6,-_e.z));pitch=Math.max(-1,Math.min(1,-_e.x))}
   tiltUI();
