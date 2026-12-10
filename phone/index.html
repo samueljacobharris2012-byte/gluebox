@@ -28,6 +28,11 @@ button{font:700 15px Rubik,system-ui,sans-serif;cursor:pointer}
 #slider i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,var(--acc,#4af0b0),#ffffffaa)}#slider b{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:14px;letter-spacing:1px;z-index:1;text-shadow:0 2px 0 #000}#slider u{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:22px;font-weight:900;text-decoration:none;z-index:1;text-shadow:0 2px 0 #000}
 #wcen{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#ffffff22;color:#fff}
 #tiltbar{display:none;position:absolute;bottom:max(14px,env(safe-area-inset-bottom));width:24px;height:min(52vh,240px);border:2px solid #fff8;border-radius:12px;background:#0006;overflow:hidden}#tiltbar i{position:absolute;left:0;right:0;top:50%;height:0}
+/* mouse layout: two big buttons on top like a real mouse, trackpad below */
+#mouseL{position:fixed;inset:0;display:none;padding-top:calc(max(7px,env(safe-area-inset-top)) + 56px)}
+#mouseL .mb{position:absolute;top:calc(max(7px,env(safe-area-inset-top)) + 58px);height:38%;width:calc(50% - 15px);border:3px solid #ffffff44;border-radius:26px 26px 12px 12px;background:#ffffff10;color:#fff;font-size:26px}
+#mL{left:10px}#mR{right:10px}#mouseL .mb.on{background:var(--acc,#4af0b0);color:#10121c}
+#pad{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));top:calc(38% + 80px);border:2px dashed #ffffff33;border-radius:20px;display:flex;align-items:center;justify-content:center;text-align:center;opacity:.8;font-weight:900;letter-spacing:2px}#pad small{font-weight:700;letter-spacing:0;opacity:.7}
 /* overlays */
 #start,#games{position:fixed;inset:0;z-index:6;background:#10121cf6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;text-align:center}
 #games{display:none;z-index:7}#games .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;width:min(720px,100%)}
@@ -40,6 +45,7 @@ button{font:700 15px Rubik,system-ui,sans-serif;cursor:pointer}
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&display=swap" rel="stylesheet">
 </head><body>
 <div id="main"><div id="big">WAITING</div><svg id="crank" viewBox="-100 -100 200 200" aria-label="Reel crank"><circle r="92" fill="#1e2a3a" stroke="#4af0b0" stroke-width="6"/><circle r="70" fill="none" stroke="#ffffff22" stroke-width="2" stroke-dasharray="6 10"/><g id="arm"><rect x="-8" y="-78" width="16" height="78" rx="8" fill="#9aa8b8"/><circle cy="-74" r="20" fill="#ff6a5a" stroke="#000" stroke-width="3"/></g><circle r="14" fill="#4a5868"/></svg><div id="hint">Open a game on your PC and scan its QR code.</div></div>
+<div id="mouseL"><button id="mL" class="mb">LEFT</button><button id="mR" class="mb">RIGHT</button><div id="pad"><span>TRACKPAD<br><small>or lay the phone flat and slide it like a mouse</small></span></div></div>
 <div id="wheelL"><svg id="wsvg" viewBox="-100 -100 200 200" aria-label="Wheel"><g id="wg"></g></svg><div id="tiltbar"><i></i></div><div id="slider"><b id="slLab">THROTTLE</b><i id="slFill"></i><u id="slVal">0%</u></div><button id="wcen">CENTER</button></div>
 <div id="bar"><button id="gamesB">GAMES</button><span id="st" class="bad"><span id="gname"></span> ROOM <b id="room">----</b> · <b id="cs">NOT CONNECTED</b></span><span id="btns"></span></div>
 <div id="games"><h2 style="margin:0;font-weight:900;color:var(--acc,#4af0b0)">PICK A GAME</h2><div style="opacity:.8">It opens on your PC. Your phone stays connected.</div><div class="list" id="glist"></div><button id="gclose">BACK</button></div>
@@ -49,14 +55,19 @@ button{font:700 15px Rubik,system-ui,sans-serif;cursor:pointer}
 <script type="module">
 const $=id=>document.getElementById(id);
 const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-const GAMES=[['ridgeline','RIDGELINE','steering wheel'],['tailwind','TAILWIND','plane yoke'],['primalrun','PRIMAL RUN','light gun'],['bladestorm','BLADE STORM','sword'],['reeldeal','REEL DEAL','fishing rod'],['strikelane','STRIKE LANE','bowling ball'],['hub','ALL GAMES','menu on the PC']];
+const GAMES=[['mouseparty','MOUSE PARTY','mouse'],['ridgeline','RIDGELINE','steering wheel'],['tailwind','TAILWIND','plane yoke'],['primalrun','PRIMAL RUN','light gun'],['bladestorm','BLADE STORM','sword'],['reeldeal','REEL DEAL','fishing rod'],['strikelane','STRIKE LANE','bowling ball'],['hub','ALL GAMES','menu on the PC']];
 const qs=new URLSearchParams(location.search);if(qs.get('r'))$('code').value=qs.get('r').toUpperCase().slice(0,4);
 // ---------- raw sensors (the PC does most of the math)
 const S={o:null,rr:[0,0,0],acc:[0,0,0],hist:[]};
 const D=Math.PI/180,GY={q:new THREE.Quaternion(),have:false},_e=new THREE.Euler(),_q0=new THREE.Quaternion(),_q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),_z=new THREE.Vector3(0,0,1),_r=new THREE.Quaternion();let calQ=null;
 addEventListener('deviceorientation',e=>{if(e.alpha==null)return;S.o=[+e.alpha.toFixed(2),+e.beta.toFixed(2),+e.gamma.toFixed(2)];const o=so()*D;_e.set(e.beta*D,e.alpha*D,-e.gamma*D,'YXZ');GY.q.setFromEuler(_e);GY.q.multiply(_q1);GY.q.multiply(_q0.setFromAxisAngle(_z,-o));GY.have=true;if(!calQ)calQ=GY.q.clone()});
 let jUp=0,jCool=0;
-addEventListener('devicemotion',e=>{const r=e.rotationRate,a=e.acceleration,g=e.accelerationIncludingGravity;if(r&&r.alpha!=null)S.rr=[r.alpha||0,r.beta||0,r.gamma||0];if(a&&a.x!=null)S.acc=[a.x||0,a.y||0,a.z||0];
+// mouse motion: sliding the phone on the desk (accelerometer), twisting it (gyro) and the trackpad all move the cursor
+const MS={dx:0,dy:0,vx:0,vy:0,still:0,lt:0};let mouseSlide=true;
+function mouseMotion(e){if(cfg.layout!=='mouse')return;const now=performance.now();const dt=Math.min(.05,(now-(MS.lt||now))/1000)||.016;MS.lt=now;const a=e.acceleration,r=e.rotationRate;
+  if(mouseSlide&&a&&a.x!=null){const ax=Math.abs(a.x)<.18?0:a.x,ay=Math.abs(a.y)<.18?0:a.y;if(!ax&&!ay){MS.still+=dt;if(MS.still>.06){MS.vx*=.5;MS.vy*=.5}}else MS.still=0;MS.vx=(MS.vx+ax*dt)*Math.exp(-dt*2.5);MS.vy=(MS.vy+ay*dt)*Math.exp(-dt*2.5);MS.dx+=MS.vx*dt*5200;MS.dy-=MS.vy*dt*5200}
+  if(r&&r.alpha!=null&&Math.abs(r.alpha)>4)MS.dx+=-r.alpha*dt*14}
+addEventListener('devicemotion',e=>{mouseMotion(e);const r=e.rotationRate,a=e.acceleration,g=e.accelerationIncludingGravity;if(r&&r.alpha!=null)S.rr=[r.alpha||0,r.beta||0,r.gamma||0];if(a&&a.x!=null)S.acc=[a.x||0,a.y||0,a.z||0];
   const now=performance.now();S.hist.push([now,Math.hypot(...S.rr),Math.hypot(...S.acc)]);while(S.hist.length&&now-S.hist[0][0]>450)S.hist.shift();
   // flick up then down fast: games can use it (Ridgeline jumps)
   if(a&&g&&a.x!=null&&g.x!=null&&now>jCool){const gx=g.x-a.x,gy=g.y-a.y,gz=g.z-a.z,gl=Math.hypot(gx,gy,gz)||1;const up=(a.x*gx+a.y*gy+a.z*gz)/gl;if(up>9)jUp=now;else if(up<-7&&now-jUp<380){jCool=now+900;jUp=0;send('b',{id:'flick',...snap()});vib(50)}}});
@@ -72,7 +83,8 @@ const WHEEL_SVG=`<circle r="88" fill="none" stroke="#151517" stroke-width="18"/>
 const YOKE_SVG=`<path d="M-92 -40 Q-96 30 -60 40 L-40 40 L-40 14 L40 14 L40 40 L60 40 Q96 30 92 -40 L70 -40 Q70 18 52 18 L52 -6 L-52 -6 L-52 18 Q-70 18 -70 -40Z" fill="#2a2a30" stroke="#000" stroke-width="3"/><rect x="-30" y="-14" width="60" height="22" rx="5" fill="#3a3a44" stroke="#000" stroke-width="2"/><rect x="-6" y="-30" width="12" height="16" rx="3" fill="var(--acc,#4af0b0)"/><circle cx="-78" cy="-30" r="6" fill="#e8321a"/><circle cx="78" cy="-30" r="6" fill="#ffd21a"/><rect x="-8" y="8" width="16" height="70" fill="#1a1a1e"/>`;
 function applyCfg(c,g){const k=JSON.stringify(c)+g;if(k===cfgKey)return;cfgKey=k;for(const h in HB)delete HB[h];cfg=c||{};if(g&&g!==game){game=g;vib(40);calQ=null}const G=GAMES.find(x=>x[0]===game);$('gname').textContent=G?G[1]+' ·':'';
   document.documentElement.style.setProperty('--acc',cfg.acc||'#4af0b0');$('big').textContent=cfg.big||'';$('hint').textContent=cfg.hint||'';
-  const wl=cfg.layout==='wheel';$('wheelL').style.display=wl?'block':'none';$('main').style.display=wl?'none':'flex';$('crank').style.display=cfg.crank&&!wl?'block':'none';$('big').style.display=cfg.crank?'none':'block';
+  const wl=cfg.layout==='wheel',ml=cfg.layout==='mouse';$('wheelL').style.display=wl?'block':'none';$('mouseL').style.display=ml?'block':'none';$('main').style.display=wl||ml?'none':'flex';
+  try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock(ml?'portrait':'landscape').catch(()=>{})}catch(e){}$('crank').style.display=cfg.crank&&!wl?'block':'none';$('big').style.display=cfg.crank?'none':'block';
   if(wl){$('wg').innerHTML=cfg.style==='yoke'?YOKE_SVG:WHEEL_SVG;const L=$('wheelL');L.querySelectorAll('.hold').forEach(e=>e.remove());let nl=0,nr=0;
     for(const h of cfg.holds||[]){const b=document.createElement('button');b.className='hold';b.textContent=h.label;b.style.background=(h.color||'#ffffff')+'55';const side=h.side==='R'?'right':'left',n=h.side==='R'?nr++:nl++;
       b.style[side]=`calc(max(12px,env(safe-area-inset-${side})) + ${n}*(min(21vw,128px) + 10px))`;if(h.tall)b.style.height='min(62vh,300px)';
@@ -80,8 +92,12 @@ function applyCfg(c,g){const k=JSON.stringify(c)+g;if(k===cfgKey)return;cfgKey=k
       b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);L.appendChild(b)}
     const S2=$('slider');if(cfg.slider){S2.style.display='block';const side=cfg.slider.side==='L'?'left':'right',n=cfg.slider.side==='L'?nl:nr;S2.style.left=S2.style.right='';S2.style[side]=`calc(max(12px,env(safe-area-inset-${side})) + ${n}*(min(21vw,128px) + 10px))`;$('slLab').textContent=cfg.slider.label||'';}else S2.style.display='none';
     const T=$('tiltbar');T.style.display=cfg.tiltBar?'block':'none';T.style.right=`calc(max(12px,env(safe-area-inset-right)) + ${nr}*(min(21vw,128px) + 10px))`}
-  const B=$('btns');B.innerHTML='';for(const b of cfg.btns||[]){const el=document.createElement('button');el.textContent=b.label;el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(b.id==='cal'&&wl){calQ=GY.have?GY.q.clone():null}send('b',{id:b.id,...snap()});vib(15)});B.appendChild(el)}
+  const B=$('btns');B.innerHTML='';for(const b of cfg.btns||[]){const el=document.createElement('button');el.textContent=b.label;el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(b.id==='cal'&&wl){calQ=GY.have?GY.q.clone():null}if(b.id==='slide'){mouseSlide=!mouseSlide;el.textContent=mouseSlide?'SLIDE ON':'SLIDE OFF';MS.vx=MS.vy=0}send('b',{id:b.id,...snap()});vib(15)});B.appendChild(el)}
   buildGames()}
+// mouse buttons and trackpad
+for(const [id,k] of[['mL','l'],['mR','r']]){const b=$(id);const on=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}HB[k]=1;b.classList.add('on');vib(10);sendP()},off=()=>{if(!HB[k])return;HB[k]=0;b.classList.remove('on');sendP()};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)}
+{const P2=$('pad');let last=null;P2.addEventListener('pointerdown',e=>{e.preventDefault();last=[e.clientX,e.clientY];try{P2.setPointerCapture(e.pointerId)}catch(x){}});P2.addEventListener('pointermove',e=>{if(!last)return;const k=2.4;MS.dx+=(e.clientX-last[0])*k;MS.dy+=(e.clientY-last[1])*k;last=[e.clientX,e.clientY]});
+ const end=()=>{last=null};P2.addEventListener('pointerup',end);P2.addEventListener('pointercancel',end)}
 // throttle-style slider: drag up and down, it stays where you leave it
 {const S2=$('slider');let drag=false;const set=e=>{const r=S2.getBoundingClientRect();sl=Math.max(0,Math.min(1,1-(e.clientY-r.top)/r.height));$('slFill').style.height=sl*100+'%';$('slVal').textContent=Math.round(sl*100)+'%';sendP()};
  S2.addEventListener('pointerdown',e=>{e.preventDefault();drag=true;try{S2.setPointerCapture(e.pointerId)}catch(x){}set(e)});S2.addEventListener('pointermove',e=>{if(drag)set(e)});S2.addEventListener('pointerup',()=>drag=false);S2.addEventListener('pointercancel',()=>drag=false)}
@@ -117,6 +133,6 @@ function wheelNums(){if(cfg.layout!=='wheel'||!GY.have)return null;if(!calQ)calQ
   const notch=Math.floor(a/(Math.PI/4));if(notch!==lastNotch){vib(Math.min(notch,lastNotch)===-1&&Math.max(notch,lastNotch)===0?25:8);lastNotch=notch}
   if(cfg.tiltBar){const v=Math.abs(p)<.08?0:Math.max(-1,Math.min(1,(p-Math.sign(p)*.08)/.37)),i=$('tiltbar').querySelector('i');i.style.height=Math.abs(v)*50+'%';i.style.top=v>0?(50-v*50)+'%':'50%';i.style.background=v>0?'#5ad05a':'#ff5a3a'}
   return{a:+a.toFixed(3),p:+p.toFixed(3),l:+l.toFixed(3)}}
-function sendP(){const p=snap();p.m=held;p.cr=+crankAcc.toFixed(3);crankAcc=0;p.hb=HB;p.sl=+sl.toFixed(3);const w=wheelNums();if(w)p.wh=w;send('p',p)}
+function sendP(){const p=snap();if(cfg.layout==='mouse'){p.md=[Math.round(MS.dx*10)/10,Math.round(MS.dy*10)/10];MS.dx=MS.dy=0}p.m=held;p.cr=+crankAcc.toFixed(3);crankAcc=0;p.hb=HB;p.sl=+sl.toFixed(3);const w=wheelNums();if(w)p.wh=w;send('p',p)}
 setInterval(()=>{sendP();if(ok){const live=performance.now()-lastAck<1500;status(live?'CONNECTED':'WAITING FOR PC',live)}},40);
 </script></body></html>
