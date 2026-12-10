@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Primal Run Gun</title>
+<meta name="claude:search" content="The phone half of Primal Run: your phone becomes the arcade light gun. Point it at your PC screen to aim, the whole screen is the trigger.">
+<style>
+/* VOICE: loud arcade cabinet, chunky and hot
+   IDEA: the big plastic gun bolted to the cabinet, now it's your phone
+   PICTURE: a giant trigger pad filling the phone with a crosshair
+   COLOUR and TYPE: jungle black #0c1208, hazard yellow #ffd21a, warning red #e8321a; Bungee
+   LAYOUT: whole screen is the trigger, a thin status strip on top */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0c1208;color:#fff;font-family:Bungee,Impact,"Arial Black",sans-serif;overflow:hidden;touch-action:none}
+#fire{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 55%,#3a1208,#0c1208 70%);}
+#fire.on{background:radial-gradient(circle at 50% 55%,#e8321a,#5a1004 70%)}
+#fire svg{width:min(58vmin,320px);height:min(58vmin,320px);opacity:.9}
+#fire .lab{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:clamp(28px,7vw,54px);color:#ffd21a;letter-spacing:4px;text-shadow:0 4px 0 #000}
+#bar{position:fixed;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) 12px 8px;display:flex;gap:10px;align-items:center;background:#000a;z-index:2;font-size:14px;letter-spacing:1px}
+#bar button{font:16px Bungee,Impact,sans-serif;color:#0c1208;background:#ffd21a;border:0;border-radius:10px;min-height:44px;padding:0 14px}
+#bar .st{flex:1}#bar .st b{color:#7aff5a}#bar .st.bad b{color:#ff7a5a}
+#hearts{color:#e8321a;letter-spacing:2px}
+#start{position:fixed;inset:0;z-index:5;background:#0c1208f4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center}
+#start h1{margin:0;font-size:clamp(40px,11vw,76px);color:#ffd21a;text-shadow:0 5px 0 #5a1004;letter-spacing:3px}
+#start p{margin:0;font:600 18px/1.4 system-ui,sans-serif;max-width:440px;opacity:.9}
+#start input{font:34px Bungee,Impact,sans-serif;letter-spacing:10px;text-transform:uppercase;width:210px;text-align:center;border-radius:12px;border:3px solid #ffd21a;background:#000;color:#fff;padding:6px}
+#go{font:24px Bungee,Impact,sans-serif;background:#ffd21a;color:#0c1208;border:0;border-radius:12px;min-height:60px;min-width:240px}
+#err{color:#ff9a7a;font:600 16px system-ui;min-height:1em}
+#cal{position:fixed;inset:0;z-index:4;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#000c;text-align:center;padding:20px;font-size:22px;color:#ffd21a}
+#cal small{font:600 17px/1.4 system-ui;color:#fff;max-width:420px}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&display=swap" rel="stylesheet">
+</head><body>
+<div id="fire"><svg viewBox="-50 -50 100 100" aria-label="Trigger"><circle r="38" fill="none" stroke="#ffd21a" stroke-width="5"/><circle r="22" fill="none" stroke="#ffd21a" stroke-width="3" opacity=".6"/><path d="M0 -48V-28M0 28V48M-48 0H-28M28 0H48" stroke="#ffd21a" stroke-width="6" stroke-linecap="round"/><circle r="4" fill="#e8321a"/></svg><div class="lab" id="lab">FIRE</div></div>
+<div id="bar"><button id="center">AIM CENTER</button><span class="st bad" id="st">ROOM <b id="room">----</b> · <b id="cs">NOT CONNECTED</b></span><span id="hearts"></span></div>
+<div id="cal">POINT AT THE MIDDLE OF YOUR PC SCREEN<small>Hold the phone flat like a gun, top edge pointing at the screen, then tap anywhere.</small></div>
+<div id="start"><h1>LIGHT GUN</h1><p>Your phone is the gun. Point the top edge at your PC screen to aim. Touch anywhere on the screen to shoot; hold to keep firing.</p>
+  <input id="code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="go">CONNECT</button><div id="err"></div></div>
+<script type="module">
+const $=id=>document.getElementById(id);
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+const q=new URLSearchParams(location.search).get('r');if(q)$('code').value=q.toUpperCase().slice(0,4);
+// orientation: W3C device frame (x right, y top of screen, z out of screen) to earth frame (x east, y north, z up) is Rz(alpha)*Rx(beta)*Ry(gamma)
+const D=Math.PI/180;let have=false,R=null;
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;have=true;R=[e.alpha*D,e.beta*D,e.gamma*D]});
+function pointDir(){const [a,b,g]=R;const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  // columns of the rotation matrix: where the device's x and y axes point in the world
+  const X=[ca*cg-sa*sb*sg, sa*cg+ca*sb*sg, -cb*sg], Y=[-sa*cb, ca*cb, sb];
+  // the edge pointing at the PC is the top of the screen as you see it now
+  const o=((screen.orientation&&screen.orientation.angle)||window.orientation||0);const k=((o%360)+360)%360;
+  return k===90?X:k===270?X.map(v=>-v):k===180?Y.map(v=>-v):Y}
+let cal=null,aim={x:0,y:0},ch=null,ok=false,firing=false,lastAck=0,needCal=true;
+function angles(){const d=pointDir();return{h:Math.atan2(d[0],d[1]),e:Math.asin(Math.max(-1,Math.min(1,d[2])))}}
+function calibrate(){if(!have)return;cal=angles();needCal=false;$('cal').style.display='none';vib(60)}
+function vib(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+function status(t,good){$('cs').textContent=t;$('st').className='st'+(good?'':' bad')}
+function send(event,payload){if(!ch||!ok)return;try{ch.send({type:'broadcast',event,payload})}catch(e){}}
+const F=$('fire');
+F.addEventListener('pointerdown',e=>{e.preventDefault();if(needCal){calibrate();return}firing=true;F.classList.add('on');send('f',{x:+aim.x.toFixed(3),y:+aim.y.toFixed(3)});vib(25)});
+const up=()=>{firing=false;F.classList.remove('on')};F.addEventListener('pointerup',up);F.addEventListener('pointercancel',up);F.addEventListener('pointerleave',up);
+$('center').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();needCal=true;$('cal').style.display='flex'});
+$('cal').addEventListener('pointerdown',e=>{e.preventDefault();calibrate()});
+$('go').addEventListener('click',async()=>{const code=$('code').value.trim().toUpperCase();if(code.length!==4){$('err').textContent='Type the 4-letter code shown on your PC.';return}
+  $('room').textContent=code;
+  if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
+  try{document.documentElement.requestFullscreen&&await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}
+  try{navigator.wakeLock&&await navigator.wakeLock.request('screen')}catch(e){}
+  $('start').style.display='none';$('cal').style.display='flex';status('CONNECTING...');
+  try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+    ch=sb.channel('primalrun-'+code,{config:{broadcast:{self:false}}});
+    ch.on('broadcast',{event:'ack'},({payload})=>{lastAck=performance.now();if(payload&&payload.hp!=null)$('hearts').textContent='♥'.repeat(Math.max(0,payload.hp))});
+    ch.on('broadcast',{event:'hurt'},()=>vib([180,60,120]));
+    ch.on('broadcast',{event:'buzz'},({payload})=>vib(Math.max(10,Math.min(400,(payload&&payload.ms)||40))));
+    ch.subscribe(s=>{if(s==='SUBSCRIBED'){ok=true;status('WAITING FOR PC')}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){ok=false;status('CONNECTION LOST')}})}
+  catch(e){status('COULD NOT CONNECT')}
+  setTimeout(()=>{if(!have){$('cal').innerHTML='NO MOTION DATA<small>Open this page in Chrome from gluebox.net so the phone can aim.</small>'}},1500)});
+// aim: how far you've turned left/right and up/down from where you calibrated; about 24 degrees reaches the screen edge
+setInterval(()=>{if(have&&cal){const a=angles();let dh=a.h-cal.h;while(dh>Math.PI)dh-=2*Math.PI;while(dh<-Math.PI)dh+=2*Math.PI;aim.x=Math.max(-1.6,Math.min(1.6,dh/(24*D)));aim.y=Math.max(-1.6,Math.min(1.6,(a.e-cal.e)/(15*D)))}
+  send('a',{x:+aim.x.toFixed(3),y:+aim.y.toFixed(3),f:firing?1:0});if(ok){const live=performance.now()-lastAck<1500;status(live?'CONNECTED':'WAITING FOR PC',live)}},33);
+</script></body></html>
