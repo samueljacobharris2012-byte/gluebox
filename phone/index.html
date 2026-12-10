@@ -17,7 +17,7 @@ button{font:700 15px Rubik,system-ui,sans-serif;cursor:pointer}
 #crank{display:none;width:min(62vmin,340px);height:min(62vmin,340px)}
 #bar{position:fixed;left:0;right:0;top:0;z-index:3;display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:max(7px,env(safe-area-inset-top)) 10px 7px;background:#000b}
 #bar button{color:#10121c;background:var(--acc,#4af0b0);border:0;border-radius:10px;min-height:42px;padding:0 11px}
-#bar #gamesB{background:#ffffff22;color:#fff}
+#bar #gamesB,#bar #rotB{background:#ffffff22;color:#fff}#bar #rotB{white-space:nowrap}
 #st{flex:1;font-size:12px;letter-spacing:1px;min-width:110px}#st b{color:#4af0b0}#st.bad b{color:#ff6a5a}#gname{color:var(--acc,#4af0b0);font-weight:900}
 /* wheel / yoke layout */
 #wheelL{position:fixed;inset:0;display:none}
@@ -47,7 +47,7 @@ button{font:700 15px Rubik,system-ui,sans-serif;cursor:pointer}
 <div id="main"><div id="big">WAITING</div><svg id="crank" viewBox="-100 -100 200 200" aria-label="Reel crank"><circle r="92" fill="#1e2a3a" stroke="#4af0b0" stroke-width="6"/><circle r="70" fill="none" stroke="#ffffff22" stroke-width="2" stroke-dasharray="6 10"/><g id="arm"><rect x="-8" y="-78" width="16" height="78" rx="8" fill="#9aa8b8"/><circle cy="-74" r="20" fill="#ff6a5a" stroke="#000" stroke-width="3"/></g><circle r="14" fill="#4a5868"/></svg><div id="hint">Open a game on your PC and scan its QR code.</div></div>
 <div id="mouseL"><button id="mL" class="mb">LEFT</button><button id="mR" class="mb">RIGHT</button><div id="pad"><span>TRACKPAD<br><small>or lay the phone flat and slide it like a mouse</small></span></div></div>
 <div id="wheelL"><svg id="wsvg" viewBox="-100 -100 200 200" aria-label="Wheel"><g id="wg"></g></svg><div id="tiltbar"><i></i></div><div id="slider"><b id="slLab">THROTTLE</b><i id="slFill"></i><u id="slVal">0%</u></div><button id="wcen">CENTER</button></div>
-<div id="bar"><button id="gamesB">GAMES</button><span id="st" class="bad"><span id="gname"></span> ROOM <b id="room">----</b> · <b id="cs">NOT CONNECTED</b></span><span id="btns"></span></div>
+<div id="bar"><button id="gamesB">GAMES</button><button id="rotB">TURN</button><span id="st" class="bad"><span id="gname"></span> ROOM <b id="room">----</b> · <b id="cs">NOT CONNECTED</b></span><span id="btns"></span></div>
 <div id="games"><h2 style="margin:0;font-weight:900;color:var(--acc,#4af0b0)">PICK A GAME</h2><div style="opacity:.8">It opens on your PC. Your phone stays connected.</div><div class="list" id="glist"></div><button id="gclose">BACK</button></div>
 <div id="start"><h1>PHONE PAD</h1><p>Your phone becomes the controller for the game on your PC. Type the code shown on the PC screen, or scan its QR code. You only pair once: switch games and it stays connected.</p>
  <input id="code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="go">CONNECT</button><div id="err"></div></div>
@@ -84,7 +84,7 @@ const YOKE_SVG=`<path d="M-92 -40 Q-96 30 -60 40 L-40 40 L-40 14 L40 14 L40 40 L
 function applyCfg(c,g){const k=JSON.stringify(c)+g;if(k===cfgKey)return;cfgKey=k;for(const h in HB)delete HB[h];cfg=c||{};if(g&&g!==game){game=g;vib(40);calQ=null}const G=GAMES.find(x=>x[0]===game);$('gname').textContent=G?G[1]+' ·':'';
   document.documentElement.style.setProperty('--acc',cfg.acc||'#4af0b0');$('big').textContent=cfg.big||'';$('hint').textContent=cfg.hint||'';
   const wl=cfg.layout==='wheel',ml=cfg.layout==='mouse';$('wheelL').style.display=wl?'block':'none';$('mouseL').style.display=ml?'block':'none';$('main').style.display=wl||ml?'none':'flex';
-  try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock(ml?'portrait':'landscape').catch(()=>{})}catch(e){}$('crank').style.display=cfg.crank&&!wl?'block':'none';$('big').style.display=cfg.crank?'none':'block';
+  applyRot();$('crank').style.display=cfg.crank&&!wl?'block':'none';$('big').style.display=cfg.crank?'none':'block';
   if(wl){$('wg').innerHTML=cfg.style==='yoke'?YOKE_SVG:WHEEL_SVG;const L=$('wheelL');L.querySelectorAll('.hold').forEach(e=>e.remove());let nl=0,nr=0;
     for(const h of cfg.holds||[]){const b=document.createElement('button');b.className='hold';b.textContent=h.label;b.style.background=(h.color||'#ffffff')+'55';const side=h.side==='R'?'right':'left',n=h.side==='R'?nr++:nl++;
       b.style[side]=`calc(max(12px,env(safe-area-inset-${side})) + ${n}*(min(21vw,128px) + 10px))`;if(h.tall)b.style.height='min(62vh,300px)';
@@ -112,12 +112,20 @@ function crankStart(e){cA=ang(e)}function crankMove(e){const a=ang(e);let d=a-cA
 // ---------- game picker on the phone
 function buildGames(){const L=$('glist');L.innerHTML='';for(const [id,n,w] of GAMES){const b=document.createElement('button');b.className=id===game?'cur':'';b.innerHTML=`${n}<small>${w.toUpperCase()}</small>`;b.addEventListener('click',()=>{send('nav',{id});vib(30);$('games').style.display='none';status('SWITCHING...')});L.appendChild(b)}}
 $('gamesB').addEventListener('pointerdown',e=>{e.preventDefault();buildGames();$('games').style.display='flex'});$('gclose').addEventListener('click',()=>$('games').style.display='none');
+// ---------- screen direction: the TURN button picks which way up the screen stays (for phone mounts / cardboard yokes)
+const ROTS=[['auto','TURN: AUTO'],['landscape-primary','TURN: SIDEWAYS'],['landscape-secondary','TURN: SIDEWAYS 2'],['portrait-primary','TURN: UPRIGHT'],['portrait-secondary','TURN: UPSIDE DOWN']];
+let rotI=0;try{rotI=Math.max(0,ROTS.findIndex(r=>r[0]===localStorage.getItem('pad-rot')))}catch(e){}
+async function applyRot(){const r=ROTS[rotI][0],mode=r==='auto'?((typeof cfg!=='undefined'&&cfg&&cfg.layout==='mouse')?'portrait':'landscape'):r;$('rotB').textContent=ROTS[rotI][1];
+  try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}
+  try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock(mode)}catch(e){}}
+$('rotB').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();rotI=(rotI+1)%ROTS.length;try{localStorage.setItem('pad-rot',ROTS[rotI][0])}catch(x){}applyRot();calQ=null;vib(20)});
+$('rotB').textContent=ROTS[rotI][1];
 // ---------- connect
 $('go').addEventListener('click',async()=>{const code=$('code').value.trim().toUpperCase();if(code.length!==4){$('err').textContent='Type the 4-letter code from your PC.';return}$('room').textContent=code;try{history.replaceState(null,'','?r='+code)}catch(e){}
   if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
   if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){try{await DeviceMotionEvent.requestPermission()}catch(e){}}
   try{document.documentElement.requestFullscreen&&await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}
-  try{screen.orientation&&screen.orientation.lock&&await screen.orientation.lock('landscape')}catch(e){}
+  await applyRot();
   try{navigator.wakeLock&&await navigator.wakeLock.request('screen')}catch(e){}
   $('start').style.display='none';status('CONNECTING...');
   try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:50},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
