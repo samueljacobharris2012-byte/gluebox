@@ -25,17 +25,27 @@ button{font:700 18px "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-s
 .mb.alt{background:#ffffff14;color:#fff;border:2px solid #ffffff66;min-width:160px}.mb.on{background:#9be36a;color:#0a1a04}
 #menu .ctl{font-size:16px;opacity:.75;max-width:700px;line-height:1.4;margin-top:8px}
 #menu .msg{font-size:16px;color:#ffd38a;min-height:1.2em;max-width:600px}
+#pair{display:flex;gap:22px;align-items:center;background:#0008;border:2px solid #ffffff33;border-radius:14px;padding:16px 22px;text-align:left;margin:4px 0}
+#qr{background:#fff1d6;padding:10px;border-radius:8px;width:184px;height:184px}#qr svg,#qr img{width:164px;height:164px;display:block}
+#pair .pt{font-size:18px;letter-spacing:3px;opacity:.85}#pair .pc{font:800 64px/1 "Barlow Condensed",sans-serif;letter-spacing:12px;color:#ff8a2a;margin:4px 0}
+#pair .pu{font-size:15px;opacity:.7;max-width:300px;word-break:break-all}#pair .ps{font-size:18px;margin-top:8px;color:#ffd38a}#pair .ps.ok{color:#9be36a}
+.cb{min-height:48px;min-width:150px;padding:0 14px;border-radius:10px;background:#ffffff10;border:2px solid #ffffff44;display:flex;align-items:center;gap:10px;font-size:19px}
+.cb i{width:26px;height:16px;border-radius:4px;border:2px solid #0006;display:block}.cb.on{border-color:#ff8a2a;background:#ff8a2a2a;box-shadow:0 0 0 2px #ff8a2a66}
+#menu.pairing h1{font-size:clamp(50px,9vw,80px)}#menu.pairing .sub{margin-bottom:2px}
+#menu .cdesc{font-size:17px;opacity:.85;min-height:1.2em;margin-bottom:6px}
 #menu .stats{font-size:22px;letter-spacing:2px;color:#9be36a;min-height:1em}
 </style>
 <div id="menu">
   <h1 id="title">RIDGELINE</h1>
   <div class="sub" id="sub">YOUR PHONE IS THE STEERING WHEEL. GO ANYWHERE.</div>
   <div class="stats" id="stats"></div>
-  <div class="row" id="deskRow"><button class="mb" id="bPlay">DRIVE</button></div>
+  <div class="row" id="carRow"></div><div class="cdesc" id="cdesc"></div>
+  <div class="row" id="deskRow"><button class="mb" id="bPlay">DRIVE</button><button class="mb alt" id="bLink">USE PHONE AS WHEEL</button></div>
+  <div id="pair" style="display:none"><div id="qr"></div><div><div class="pt">SCAN WITH YOUR PHONE</div><div class="pc" id="pcode">----</div><div class="pu" id="purl"></div><div class="ps" id="pst">Starting link...</div></div></div>
   <div class="row" id="phoneRow" style="display:none"><button class="mb" id="bTilt">DRIVE (PHONE WHEEL)</button><button class="mb alt" id="bTouch">TOUCH STEERING</button></div>
   <div class="row"><button class="mb alt" id="bFull">FULL SCREEN</button></div>
   <div class="msg" id="msg"></div>
-  <div class="ctl" id="ctl">W/S or arrows gas and brake/reverse · A/D steer · SPACE handbrake · C camera · L lights · H horn · R reset truck · ESC pause</div>
+  <div class="ctl" id="ctl">W/S or arrows gas and brake/reverse · A/D steer · SPACE or SHIFT drift (handbrake) · C camera · L lights · H horn · R reset truck · ESC pause</div>
 </div>
 <style>
 #tc{position:fixed;inset:0;z-index:6;display:none;touch-action:none}
@@ -56,10 +66,11 @@ button{font:700 18px "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-s
 </style>
 <div id="tc">
   <button id="cam">CAMERA</button><button id="ctr">CENTER</button><button id="rst">RESET</button><button id="pau">PAUSE</button>
-  <button id="brk">BRAKE</button><button id="hb">HAND<br>BRAKE</button><button id="gas">GAS</button><button id="hrn">HORN</button><button id="lgt">LIGHTS</button>
+  <button id="brk">BRAKE</button><button id="hb">DRIFT</button><button id="gas">GAS</button><button id="hrn">HORN</button><button id="lgt">LIGHTS</button>
   <div id="sw"><i></i></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -241,20 +252,20 @@ const wsF=new THREE.Group();wsF.position.set(0,.6,-.62);wsF.rotation.x=-.18;truc
 const glass=new THREE.Mesh(new THREE.PlaneGeometry(1.54,.62),glassT);glass.position.set(0,.35,0);glass.renderOrder=4;wsF.add(glass);
 for(const s of[-1,1]){tube(V(s*.8,.75,-.64),V(s*1.0,.78,-.55),.015,blackT);tb(.04,.16,.22,blackT,s*1.02,.78,-.55);const mr=new THREE.Mesh(new THREE.PlaneGeometry(.18,.13),C('#9ab4c4',{metalness:.2,roughness:.1}));mr.position.set(s*1.0,.78,-.43);truck.add(mr)}
 // roll cage tubes and light bar on top
-const cageM=C('#151517',{roughness:.5,metalness:.4});const cy=1.32;
+const _pc0=truck.children.length;const cageM=C('#151517',{roughness:.5,metalness:.4});const cy=1.32;
 for(const s of[-1,1]){tube(V(s*.78,1.28,-.72),V(s*.78,cy,.15),.035,cageM);tube(V(s*.78,.3,.15),V(s*.78,cy,.15),.04,cageM);tube(V(s*.78,cy,.15),V(s*.74,1.05,1.45),.035,cageM);tube(V(s*.74,1.05,1.45),V(s*.74,.3,1.6),.035,cageM)}
 tube(V(-.78,cy,.15),V(.78,cy,.15),.04,cageM);tube(V(-.78,1.28,-.72),V(.78,1.28,-.72),.035,cageM);tube(V(-.74,1.05,1.45),V(.74,1.05,1.45),.035,cageM);
 tb(1.3,.12,.12,blackT,0,1.38,-.68);const barLights=[];for(let i=0;i<6;i++){const l=new THREE.Mesh(new THREE.PlaneGeometry(.16,.08),lensT);l.position.set(-.5+i*.2,1.38,-.745);l.rotation.y=Math.PI;truck.add(l);barLights.push(l)}
-// snorkel up the right A-pillar
+const _pc1=truck.children.length;// snorkel up the right A-pillar
 {const s=1;tube(V(s*.92,.2,-1.0),V(s*.92,.5,-.8),.05,blackT);tube(V(s*.92,.5,-.8),V(s*.9,1.32,-.68),.05,blackT);const cap=tb(.12,.12,.18,blackT,s*.9,1.36,-.72)}
-// spare tire on the back
+const _pc2=truck.children.length;// spare tire on the back
 const tireTex=cnvT(256,64,(g,w,h)=>{g.fillStyle='#1a1a1a';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=16){g.fillStyle='#2e2e2e';g.fillRect(x,6,9,22);g.fillRect(x+6,36,9,22)}},[3,1]);
 const tireM=new THREE.MeshStandardMaterial({map:tireTex,roughness:.95}),sideM=C('#1c1c1c',{roughness:.9}),rimM=C('#2a2a2c',{roughness:.35,metalness:.85});
 function makeWheel(){const g=new THREE.Group();const t=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.38,28,1,true),tireM);t.rotation.z=Math.PI/2;g.add(t);for(const s of[-1,1]){const sw=new THREE.Mesh(new THREE.RingGeometry(.27,.48,28),sideM);sw.position.x=s*.19;sw.rotation.y=s*Math.PI/2;g.add(sw)}
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.3,20),rimM);rim.rotation.z=Math.PI/2;g.add(rim);for(let i=0;i<6;i++){const sp=new THREE.Mesh(new THREE.BoxGeometry(.32,.05,.07),C('#8a8e94',{metalness:.9,roughness:.3}));sp.position.x=.16;sp.rotation.x=i*Math.PI/3;sp.position.y=0;g.add(sp);sp.geometry.translate(0,.13,0)}
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.34,10),chromeT);hub.rotation.z=Math.PI/2;g.add(hub);for(let i=0;i<8;i++){const lug=new THREE.Mesh(new THREE.BoxGeometry(.06,.07,.07),tireM);const a=i/8*6.28;lug.position.set(0,Math.cos(a)*.48,Math.sin(a)*.48);lug.rotation.x=a;g.add(lug)}
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
-{const sp=makeWheel();sp.rotation.y=Math.PI/2;sp.position.set(0,.42,1.95);truck.add(sp)}
+const _pc3=truck.children.length;{const sp=makeWheel();sp.rotation.y=Math.PI/2;sp.position.set(0,.42,1.95);truck.add(sp)}const _pc4=truck.children.length;
 // interior: seats, dashboard with gauges, steering wheel, shifter, your hands on the wheel
 for(const s of[-1,1]){tb(.55,.14,.55,seatT,s*.42,.2,.35);tb(.55,.65,.14,seatT,s*.42,.55,.66,{rx:-.12});tb(.4,.2,.1,seatT,s*.42,.96,.72)}tb(1.4,.14,.5,seatT,0,.24,1.2);tb(1.4,.55,.12,seatT,0,.5,1.45);
 tb(1.66,.28,.36,C('#202022',{roughness:.8}),0,.5,-.55);
@@ -270,6 +281,15 @@ tb(.2,.06,.1,C('#2a2a2a'),0,.66,-.6);const rvm=new THREE.Mesh(new THREE.PlaneGeo
 // wheels
 const WH=[{o:V(-.98,-.22,-1.45),f:1},{o:V(.98,-.22,-1.45),f:1},{o:V(-.98,-.22,1.3),f:0},{o:V(.98,-.22,1.3),f:0}];
 for(const w of WH){w.m=makeWheel();scene.add(w.m);w.spin=0;w.t=.9;w.contact=false;w.comp=0}
+// extra parts only some cars use: a big drift wing, a rally roof scoop, a low front splitter
+const wingG=new THREE.Group();truck.add(wingG);const wingM=C('#151517',{roughness:.4,metalness:.3});
+tb(1.9,.05,.42,wingM,0,1.02,1.72,{p:wingG,rx:-.12});for(const sx of[-1,1]){tb(.05,.24,.34,wingM,sx*.95,1.0,1.72,{p:wingG});tb(.06,.45,.08,wingM,sx*.55,.72,1.7,{p:wingG})}
+const scoopG=new THREE.Group();truck.add(scoopG);tb(.5,.12,.5,C('#151517'),0,.66,-1.25,{p:scoopG});tb(.42,.07,.04,C('#050505'),0,.68,-1.5,{p:scoopG});
+const roofG=new THREE.Group();truck.add(roofG);tb(1.66,.07,1.9,paint,0,1.26,.5,{p:roofG});for(const sx of[-1,1]){tb(.07,.62,.08,paint,sx*.8,.95,1.42,{p:roofG});tb(.06,.68,.06,paint,sx*.8,.93,-.55,{p:roofG,rx:-.18})}
+tb(1.5,.5,.04,glassT,0,.98,1.5,{p:roofG,rx:.35});tb(.04,.4,1.6,glassT,-.82,.94,.45,{p:roofG});tb(.04,.4,1.6,glassT,.82,.94,.45,{p:roofG});
+const lipG=new THREE.Group();truck.add(lipG);tb(2,.05,.3,wingM,0,-.24,-2.3,{p:lipG});
+const stripeM=C('#ffffff',{roughness:.35});const stripeG=new THREE.Group();truck.add(stripeG);tb(.3,.02,1.36,stripeM,-.2,.6,-1.4,{p:stripeG});tb(.3,.02,1.36,stripeM,.2,.6,-1.4,{p:stripeG});for(const sx of[-1,1])tb(.02,.3,2.6,stripeM,sx*.865,.12,.2,{p:stripeG});
+const PARTS={cage:truck.children.slice(_pc0,_pc1),snork:truck.children.slice(_pc1,_pc2),spare:truck.children.slice(_pc3,_pc4),wing:[wingG],scoop:[scoopG],lip:[lipG],stripe:[stripeG],roof:[roofG]};
 truck.traverse(o=>{if(o.isMesh){o.castShadow=o.material!==glassT;o.receiveShadow=true}});
 // headlights (real lights)
 const hlights=[];for(const s of[-1,1]){const l=new THREE.SpotLight('#fff2d8',0,70,.5,.5,1.2);l.position.set(s*.62,.34,-2.2);truck.add(l);const t=new THREE.Object3D();t.position.set(s*.4,-.6,-12);truck.add(t);l.target=t;hlights.push(l)}
@@ -300,7 +320,19 @@ const parts=[];function puff(pos,col,size,life,vel,grow=2,op=.6){let s=parts.fin
 function updParts(dt){for(const s of parts){if(s.life<=0)continue;s.life-=dt;s.v.y-=dt*(s.op>.7?6:.3);s.m.position.addScaledVector(s.v,dt);const k=s.life/s.max;s.m.material.opacity=k*s.op;s.m.scale.setScalar(s.size*(1+(1-k)*s.grow));if(s.life<=0)s.m.visible=false}}
 // ============================================================= vehicle physics (raycast suspension, tire friction, body contacts)
 const car={p:V(TN.x-10,0,TN.z+20),v:V(),q:new THREE.Quaternion(),w:V(),m:1500,I:V(3400,3600,2600)};car.p.y=hAt(car.p.x,car.p.z)+1.4;car.q.setFromAxisAngle(V(0,1,0),0);
-const REST=.5,WRAD=.48,K=27000,CD=2800,ENG=10500,BRK=14000,MAXS=34;
+let REST=.5,WRAD=.48,K=27000,CD=2800,ENG=10500,BRK=14000,MAXS=34,GF=1,GRR=1,MUDX=1;
+// pick-a-car: each one changes the physics numbers and which parts show
+const CARS=[
+ {name:'TRAIL TRUCK',desc:'Tough 4x4 with a roll cage. Climbs anything.',paint:'#e0601a',stripe:'#ffffff',m:1500,ENG:10500,MAXS:34,K:27000,CD:2800,gf:1,gr:1,W:1,mud:1,show:['cage','snork','spare']},
+ {name:'RALLY HATCH',desc:'Light and fast. Grips gravel, flies off jumps.',paint:'#1a5ad8',stripe:'#ffffff',m:1100,ENG:10200,MAXS:44,K:21000,CD:2100,gf:1.1,gr:1.05,W:.92,mud:.8,show:['scoop','lip','stripe','roof']},
+ {name:'DRIFT KING',desc:'Huge power, slippery rear tires. Slides sideways on everything.',paint:'#c81a8a',stripe:'#ffd23a',m:1250,ENG:14500,MAXS:42,K:26000,CD:2500,gf:1.2,gr:.52,W:.92,mud:.7,show:['wing','lip','stripe','roof']},
+ {name:'MUD HOG',desc:'Giant tires and tons of torque. Slow, but nothing stops it.',paint:'#4a7a2a',stripe:'#ffd23a',m:2000,ENG:17000,MAXS:28,K:34000,CD:3600,gf:1.1,gr:1.1,W:1.3,mud:2.2,show:['cage','snork','spare']}];
+let carIdx=0;try{carIdx=Math.min(CARS.length-1,+localStorage.getItem('ridgeline-car')||0)}catch(e){}
+function applyCar(i){carIdx=i;const c=CARS[i];try{localStorage.setItem('ridgeline-car',i)}catch(e){}
+  car.m=c.m;car.I.set(3400,3600,2600).multiplyScalar(c.m/1500);ENG=c.ENG;MAXS=c.MAXS;K=c.K;CD=c.CD;GF=c.gf;GRR=c.gr;MUDX=c.mud;WRAD=.48*c.W;REST=.5+(c.W-1)*.35;
+  paint.color.set(c.paint);stripeM.color.set(c.stripe);for(const k in PARTS)for(const o of PARTS[k])o.visible=c.show.includes(k);
+  for(const w of WH)w.m.scale.setScalar(c.W)}
+applyCar(carIdx);
 const _a=V(),_b=V(),_c=V(),_d=V(),_up=V(),_fw=V(),_rt=V(),_q=new THREE.Quaternion(),_qi=new THREE.Quaternion(),_e=new THREE.Euler();
 let steer=0,thrIn=0,brkIn=0,hand=false,airT=0,lastAir=0,surface='dirt',inWater=0;
 const BODYPTS=[V(-.85,-.4,-2.2),V(.85,-.4,-2.2),V(-.85,-.4,1.8),V(.85,-.4,1.8),V(-.8,1.4,-.7),V(.8,1.4,-.7),V(-.75,1.4,1.4),V(.75,1.4,1.4),V(0,1.4,.3),V(-.9,.4,0),V(.9,.4,0)];
@@ -312,11 +344,11 @@ function physStep(h){_up.set(0,1,0).applyQuaternion(car.q);_fw.set(0,0,-1).apply
     if(t<REST+WRAD&&t>-.6){contacts++;w.contact=true;const comp=REST+WRAD-t;w.comp=comp;w.t=t;const cp=_b.copy(mp).addScaledVector(_up,-t);const r=cp.clone().sub(car.p);const vp=_c.copy(car.w).cross(r).add(car.v);
       const n=rampH(mp.x,mp.z)>hAt(mp.x,mp.z)?_up:nAt(mp.x,mp.z);const Fs=Math.max(0,K*comp-CD*vp.dot(_up));
       let wf=_d.copy(_fw);if(w.f)wf.applyAxisAngle(_up,-steer*.55);wf.addScaledVector(n,-wf.dot(n)).normalize();const side=wf.clone().cross(n).normalize();
-      const sf=surfAt(mp.x,mp.z);surface=sf;const mu=GRIP[sf]*(hand&&!w.f?.35:1);const Fmax=mu*Fs*1.1;
+      const sf=surfAt(mp.x,mp.z);surface=sf;const mu=GRIP[sf]*(sf==='mud'?MUDX:1)*(w.f?GF:GRR)*(hand&&!w.f?.35:1);const Fmax=mu*Fs*1.1;
       const vl=vp.dot(wf),vs=vp.dot(side);let Fside=clamp(-vs*car.m*.25/h*.5,-Fmax,Fmax);
       const sp=Math.abs(vlong);let drive=thrIn*ENG*(1-clamp(sp/MAXS,0,1)*.92)/4;if(gear<0)drive=-thrIn*ENG*.6*(1-clamp(sp/12,0,1))/4;
       let brake=0;if(brkIn>0)brake=Math.abs(vl)>.5?-Math.sign(vl)*BRK*brkIn/4:-vl*car.m*.25/h*.3*brkIn;if(hand&&!w.f)brake+=Math.abs(vl)>.3?-Math.sign(vl)*BRK*.5:-vl*car.m*.25/h*.3;
-      let Fl=clamp(drive+brake-vl*(sf==='mud'?180:35),-Fmax,Fmax);const tot=Math.hypot(Fl,Fside);if(tot>Fmax){Fl*=Fmax/tot;Fside*=Fmax/tot}
+      let Fl=clamp(drive+brake-vl*(sf==='mud'?180/MUDX:35),-Fmax,Fmax);const tot=Math.hypot(Fl,Fside);if(tot>Fmax){Fl*=Fmax/tot;Fside*=Fmax/tot}
       const fs=_up.clone().multiplyScalar(Fs),ff=V().addScaledVector(wf,Fl).addScaledVector(side,Fside);F.add(fs).add(ff);T.add(r.clone().cross(fs));const rl=r.clone().addScaledVector(_up,-r.dot(_up)*.8);T.add(rl.cross(ff));w.slip=Math.abs(vs)+Math.abs(thrIn>0&&sp<3?2:0)}
     else{w.t=Math.min(REST+WRAD,w.t+h*3);w.comp=0}}
   // body touching the ground (rollovers, bottoming out)
@@ -354,15 +386,37 @@ function toggleLights(){lightsOn=!lightsOn;for(const l of hlights)l.intensity=li
 function pause(){if(state!=='play')return;state='pause';showMenu('PAUSED','THE TRUCK WILL WAIT','KEEP DRIVING')}
 if(PHONE){$('deskRow').style.display='none';$('phoneRow').style.display='flex';$('ctl').textContent='Hold your phone sideways like a steering wheel and turn it to steer. GAS on the right, BRAKE on the left (hold it when stopped to reverse). CENTER resets how you hold it.'}
 const msg=t=>$('msg').textContent=t;
+function drawCars(){const row=$('carRow');row.innerHTML='';CARS.forEach((c,i)=>{const b=document.createElement('button');b.className='cb'+(i===carIdx?' on':'');b.innerHTML=`<i style="background:${c.paint}"></i>${c.name}`;
+  b.addEventListener('click',()=>{applyCar(i);car.p.y+=.6;car.v.set(0,0,0);car.w.set(0,0,0);beep(900,.04);drawCars()});row.appendChild(b)});$('cdesc').textContent=CARS[carIdx].desc}
+drawCars();
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
 $('bFull').addEventListener('click',()=>{const d=document.documentElement;try{const p=fsEl()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>msg('Full screen is blocked here. It works on your site.'))}catch(e){msg('Full screen is blocked here. It works on your site.')}});
 document.addEventListener('fullscreenchange',()=>$('bFull').textContent=fsEl()?'EXIT FULL SCREEN':'FULL SCREEN');
 function showMenu(t,s,btn){menu.style.display='flex';tc.style.display='none';$('title').textContent=t;$('sub').textContent=s;$('bPlay').textContent=btn||'DRIVE';$('bTilt').textContent=btn?btn+' (PHONE WHEEL)':'DRIVE (PHONE WHEEL)';$('bTouch').textContent=btn?btn+' (TOUCH)':'TOUCH STEERING';
   $('stats').textContent=`STARS ${starGot} / 25`+RACES.filter(r=>r.best).map(r=>` · ${r.name} ${fmt(r.best)}`).join('')}
 function go(mode){audioInit();MODE=mode;const first=state==='menu';state='play';menu.style.display='none';tc.style.display=mode==='desk'?'none':'block';swEl.style.display=mode==='touch'?'block':'none';if(first){cal.q=null;say('PINE HOLLOW','Find 25 gold stars · drive onto a green pad to race',5)}}
-$('bPlay').addEventListener('click',()=>go('desk'));$('bTouch').addEventListener('click',()=>go('touch'));
+$('bPlay').addEventListener('click',()=>go(RW.linked?'remote':'desk'));$('bTouch').addEventListener('click',()=>go('touch'));
 $('bTilt').addEventListener('click',()=>{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{});go('tilt');
   setTimeout(()=>{if(MODE==='tilt'&&!GY.have&&state==='play'){MODE='touch';swEl.style.display='block';say('NO MOTION DATA HERE','Using the touch slider. Open it from your site in Chrome to steer with the phone.',5)}},1500)});
+// ============================================================= phone wheel link (Supabase broadcast, phone page is wheel.html)
+const RW={a:0,h:0,last:0,linked:false,ch:null,ok:false,code:''};
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+function pst(t,ok){$('pst').textContent=t;$('pst').className='ps'+(ok?' ok':'')}
+$('bLink').addEventListener('click',async()=>{audioInit();$('pair').style.display='flex';menu.classList.add('pairing');$('bLink').style.display='none';if(RW.ch)return;
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ';RW.code=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');$('pcode').textContent=RW.code;
+  const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'wheel.html?r='+RW.code;$('purl').textContent=url.replace(/^https?:\/\//,'');
+  try{const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){$('qr').textContent='QR unavailable, type the code'}
+  try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+    RW.ch=sb.channel('ridgeline-wheel-'+RW.code,{config:{broadcast:{self:false}}});
+    RW.ch.on('broadcast',{event:'w'},({payload})=>{RW.a=clamp(+payload.a||0,-1.6,1.6);RW.h=payload.h?1:0;RW.g=payload.g?1:0;RW.b=payload.b?1:0;RW.d=payload.d?1:0;RW.last=performance.now();
+      if(!RW.linked){RW.linked=true;pst('PHONE CONNECTED · starting...',true);beep(900,.08);setTimeout(()=>{if(state!=='play')go('remote')},700)}});
+    RW.ch.on('broadcast',{event:'b'},({payload})=>{const k=payload&&payload.k;RW.last=performance.now();if(state!=='play')return;if(k==='reset')resetTruck();else if(k==='lights')toggleLights();else if(k==='cam')cycleCam()});
+    RW.ch.subscribe(st=>{if(st==='SUBSCRIBED'){RW.ok=true;pst('Waiting for your phone...')}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){RW.ok=false;pst('Could not reach the link server. Open this from gluebox.net.')}});
+    setInterval(()=>{if(RW.ok)try{RW.ch.send({type:'broadcast',event:'ack',payload:{}})}catch(e){}},400)}
+  catch(e){pst('Could not reach the link server. Open this from gluebox.net.')}});
+let rwLost=false;const drift={pts:0,t:0,idle:0,ang:0,best:0},rum={v:0,lc:0};try{drift.best=+localStorage.getItem('ridgeline-drift')||0}catch(e){}
+// send rumble to the phone ~12 times a second while something is shaking
+setInterval(()=>{if(MODE==='remote'&&RW.ok&&state==='play'&&rum.v>.08)try{RW.ch.send({type:'broadcast',event:'rz',payload:{v:+rum.v.toFixed(2)}})}catch(e){}},80);
 // ============================================================= audio
 let AC=null,master=null,nb=null,eng=null;
 function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
@@ -404,6 +458,7 @@ function drawHud(){const W=innerWidth,Hh=innerHeight;hg.clearRect(0,0,W,Hh);if(s
     if(race.i<race.r.pts.length){const [x,z]=race.r.pts[race.i];_a.set(x,hAt(x,z)+3,z);_b.copy(_a).project(cam);if(_b.z>1||Math.abs(_b.x)>1||Math.abs(_b.y)>1){_c.copy(_a);cam.worldToLocal(_c);const a=Math.atan2(-_c.y,_c.x);const r=Math.min(W,Hh)*.38;hg.save();hg.translate(W/2+Math.cos(a)*r,Hh/2+Math.sin(a)*r);hg.rotate(a);hg.fillStyle='#5ff0a0';hg.beginPath();hg.moveTo(16,0);hg.lineTo(-8,-11);hg.lineTo(-8,11);hg.fill();hg.restore()}
       else{const px=(_b.x*.5+.5)*W,py=(-_b.y*.5+.5)*Hh;hg.fillStyle='#5ff0a0';hg.font='800 15px "Barlow Condensed",Arial';hg.fillText(Math.round(_a.distanceTo(car.p))+' m',px,py-8)}}}
   if(msgT>0){hg.globalAlpha=Math.min(1,msgT);hg.textAlign='center';hg.font='800 36px "Barlow Condensed",Arial';hg.fillStyle='#fff';hg.strokeStyle='rgba(0,0,0,.5)';hg.lineWidth=4;const y=Hh*(PHONE?.32:.26);hg.strokeText(msgTxt,W/2,y);hg.fillText(msgTxt,W/2,y);hg.font='600 19px "Barlow Condensed",Arial';hg.strokeText(msgSub,W/2,y+26);hg.fillText(msgSub,W/2,y+26);hg.globalAlpha=1}
+  if(drift.pts>5){hg.textAlign='center';hg.font='800 34px "Barlow Condensed",Arial';hg.fillStyle='#ff5ac8';hg.strokeStyle='rgba(0,0,0,.55)';hg.lineWidth=5;const t='DRIFT '+Math.round(drift.pts);hg.strokeText(t,W/2,Hh*.2);hg.fillText(t,W/2,Hh*.2);hg.lineWidth=1}
   if(lastAir>0){hg.textAlign='center';hg.font='800 26px "Barlow Condensed",Arial';hg.fillStyle='#ffd23a';hg.globalAlpha=Math.min(1,lastAir);hg.fillText(`AIR ${airShow.toFixed(1)}s`,W/2,Hh*.42);hg.globalAlpha=1}
   if(upside>1.2){hg.textAlign='center';hg.font='800 22px "Barlow Condensed",Arial';hg.fillStyle='#ff8a2a';hg.fillText(PHONE?'STUCK? TAP RESET':'STUCK? PRESS R',W/2,Hh*.5)}}
 function drawGauges(sp,rpm){const g=gg,W=512,Hh=128;g.fillStyle='#0c0c0e';g.fillRect(0,0,W,Hh);for(const [cx,v,mx,lab] of[[100,sp,80,'MPH'],[256,rpm,7,'RPM x1000']]){g.strokeStyle='#3a3a3a';g.lineWidth=4;g.beginPath();g.arc(cx,72,52,Math.PI*.8,Math.PI*2.2);g.stroke();g.strokeStyle='#eee';g.lineWidth=2;
@@ -416,20 +471,32 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 function step(dt){const play=state==='play';
   // ---- inputs
   let st=0,gas=0,brk=0;
-  if(MODE==='desk'||!MODE){st=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);gas=keys.KeyW||keys.ArrowUp?1:0;brk=keys.KeyS||keys.ArrowDown?1:0;hand=!!keys.Space;horn(play&&!!keys.KeyH)}
+  if(MODE==='remote'){const fresh=performance.now()-RW.last<1200;if(!fresh&&!rwLost){rwLost=true;say('PHONE DISCONNECTED','Check the wheel page on your phone',3)}else if(fresh&&rwLost){rwLost=false;say('PHONE BACK','',1.2)}
+    const z=fresh?RW.a:0;rawAng+=(z-rawAng)*Math.min(1,dt*25);st=clamp((Math.abs(rawAng)<.03?0:rawAng-Math.sign(rawAng)*.03)/.7,-1,1);
+    gas=keys.KeyW||keys.ArrowUp||(fresh&&RW.g)?1:0;brk=keys.KeyS||keys.ArrowDown||(fresh&&RW.b)?1:0;hand=!!keys.Space||!!keys.ShiftLeft||(fresh&&!!RW.d);horn(play&&(!!keys.KeyH||!!RW.h));
+    if(keys.ArrowLeft||keys.ArrowRight||keys.KeyA||keys.KeyD){st=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);rawAng=st*.75}}
+  else if(MODE==='desk'||!MODE){st=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);gas=keys.KeyW||keys.ArrowUp?1:0;brk=keys.KeyS||keys.ArrowDown?1:0;hand=!!keys.Space||!!keys.ShiftLeft;horn(play&&!!keys.KeyH)}
   else{if(MODE==='tilt'&&GY.have&&cal.q){_q.copy(cal.q).invert().multiply(GY.q);_e.setFromQuaternion(_q,'YXZ');const z=-_e.z;rawAng=clamp(z,-1.6,1.6);st=clamp((Math.abs(z)<.03?0:z-Math.sign(z)*.03)/.7,-1,1)}else st=SWS.x;gas=TB.gas?1:0;brk=TB.brk?1:0;hand=TB.hb;horn(play&&TB.horn)}
   if(!play){gas=0;brk=1;horn(false)}
   _fw.set(0,0,-1).applyQuaternion(car.q);const vlong=car.v.dot(_fw);
   // brake held while nearly stopped puts it in reverse; gas puts it back in drive
   if(play){if(brk&&vlong<1&&gear>0)gear=-1;if(gas&&gear<0&&vlong>-1)gear=1}
   if(gear>0){thrIn=gas;brkIn=brk}else{thrIn=brk;brkIn=gas}
-  const sLim=1-clamp(Math.abs(vlong)/32,0,.6);steer+=(st*sLim-steer)*Math.min(1,dt*(MODE==='tilt'?12:5));
+  const sLim=1-clamp(Math.abs(vlong)/32,0,.6);steer+=(st*sLim-steer)*Math.min(1,dt*(MODE==='tilt'||MODE==='remote'?12:5));
   // ---- physics substeps
   let contacts=0;const N=6;for(let i=0;i<N;i++){contacts=physStep(dt/N)}collide();
   if(car.p.y<-30)resetTruck();
   // airtime
   if(contacts===0){airT+=dt}else{if(airT>.6){airShow=airT;lastAir=2;thud(Math.min(1,airT*.5));shake=.25;S_air(airT)}airT=0}lastAir=Math.max(0,lastAir-dt);
   _up.set(0,1,0).applyQuaternion(car.q);upside=_up.y<.3?upside+dt:0;
+  // drifting: going fast while sliding sideways builds a combo; it banks when you straighten out
+  {_rt.set(1,0,0).applyQuaternion(car.q);const sp=car.v.length(),side=Math.abs(car.v.dot(_rt)),slipA=Math.atan2(side,Math.abs(vlong)+.01);
+   const drifting=play&&contacts>=3&&sp>7&&slipA>.22&&slipA<1.4&&vlong>0;
+   if(drifting){drift.t+=dt;drift.pts+=dt*sp*slipA*14;drift.idle=0;drift.ang=slipA}else if(drift.pts>0){drift.idle+=dt;if(drift.idle>.6||upside>0){if(drift.pts>40&&drift.t>.7){const p=Math.round(drift.pts);drift.best=Math.max(drift.best,p);try{localStorage.setItem('ridgeline-drift',drift.best)}catch(e){}say('DRIFT +'+p,p>=drift.best?'BEST DRIFT!':'best '+drift.best,2);beep(1300,.05)}drift.pts=0;drift.t=0}}
+   // phone rumble: suspension hits, rough ground, sliding and crashes
+   const comp=WH.reduce((a,w)=>a+w.comp,0),jolt=Math.abs(comp-rum.lc)/Math.max(dt,.001);rum.lc=comp;
+   const rough=contacts?(surface==='rock'?.25:surface==='road'?0:surface==='mud'?.12:.15)*clamp(sp/20,0,1):0;
+   rum.v=Math.max(rum.v*Math.exp(-dt*8),clamp(jolt*.08,0,1),rough,drifting?.25+slipA*.3:0,(airT===0&&lastAir>1.9)?1:0)}
   // ---- truck + wheel visuals
   truck.position.copy(car.p);truck.quaternion.copy(car.q);
   for(const w of WH){const mp=_a.copy(w.o).applyQuaternion(car.q).add(car.p);const tt=Math.min(w.t,REST+WRAD);w.m.position.copy(mp).addScaledVector(_up,-(tt-WRAD));w.m.quaternion.copy(car.q);
@@ -438,7 +505,7 @@ function step(dt){const play=state==='play';
     if(w.contact&&play){const sp=Math.abs(wv);const sf=surfAt(mp.x,mp.z);const gy=hAt(mp.x,mp.z);const bp=_b.copy(mp).addScaledVector(_up,-(tt));
       if(sf==='mud'&&gy<.05&&sp>2&&Math.random()<.5)puff(bp,'#c8d8b8',.8,.6,V(rr(-2,2),rr(2,4),rr(-2,2)),2,.8);
       else if(sp>4&&Math.random()<(sf==='mud'?.4:sf==='road'?.05:.25))puff(bp,sf==='mud'?'#4a3a22':sf==='snow'?'#ffffff':'#b89a70',sf==='mud'?.5:1.2,sf==='mud'?.7:1.4,V(rr(-1,1),rr(.5,1.5)+(sf==='mud'?2:0),rr(-1,1)).addScaledVector(_fw,-sp*.15),sf==='mud'?1:3,sf==='mud'?.9:.35)}}
-  steerW.rotation.z+=((MODE==='tilt'&&GY.have?-rawAng:-steer*1.9)-steerW.rotation.z)*Math.min(1,dt*20);for(const [a,s] of driverArms)a.rotation.z=s*.75-steerW.rotation.z;
+  steerW.rotation.z+=(((MODE==='tilt'&&GY.have)||MODE==='remote'?-rawAng:-steer*1.9)-steerW.rotation.z)*Math.min(1,dt*20);for(const [a,s] of driverArms)a.rotation.z=s*.75-steerW.rotation.z;
   // ---- stars, race pads, gates
   if(play){for(let i=0;i<stars.length;i++){const s=stars[i];if(s.got)continue;s.m.rotation.y+=dt*2;s.m.position.y=s.y+Math.sin(perf*2+i)*.3;if(s.m.position.distanceTo(car.p)<4){s.got=true;s.m.visible=false;starGot++;chime();say('GOLD STAR '+starGot+' / 25',starGot===25?'YOU FOUND THEM ALL!':'',2.5);for(let k=0;k<12;k++)puff(s.m.position,'#ffd23a',.8,.8,V(rr(-4,4),rr(0,5),rr(-4,4)),1,.9);
       try{localStorage.setItem('ridgeline-stars',JSON.stringify(stars.map((q,j)=>q.got?j:-1).filter(j=>j>=0)))}catch(e){}}}
@@ -470,6 +537,6 @@ function step(dt){const play=state==='play';
 function S_air(t){if(t>1.2)say('BIG AIR!',t.toFixed(1)+' seconds',1.6)}
 showMenu('RIDGELINE','YOUR PHONE IS THE STEERING WHEEL. GO ANYWHERE.');
 requestAnimationFrame(frame);
-window.__T={sim(sec){noRender=true;for(let i=0;i<sec*60;i++)step(1/60);noRender=false},go(m){go(m||'desk')},keys,car,TB,cam:m=>camMode=m,tp(x,z,yaw){car.p.set(x,groundY(x,z)+1.6,z);car.q.setFromAxisAngle(V(0,1,0),yaw||0);car.v.set(0,0,0);car.w.set(0,0,0);camInit=false},st:()=>({x:car.p.x.toFixed(1),y:car.p.y.toFixed(2),z:car.p.z.toFixed(1),v:car.v.length().toFixed(2),up:_up.y.toFixed(2),surface})};
+window.__T={TN,dbg:()=>({MODE,state,rawAng:+rawAng.toFixed(2),steer:+steer.toFixed(2),v:+car.v.length().toFixed(1),drift:Math.round(drift.pts),rum:+rum.v.toFixed(2),car:CARS[carIdx].name}),applyCar,sim(sec){noRender=true;for(let i=0;i<sec*60;i++)step(1/60);noRender=false},go(m){go(m||'desk')},keys,car,TB,cam:m=>camMode=m,tp(x,z,yaw){car.p.set(x,groundY(x,z)+1.6,z);car.q.setFromAxisAngle(V(0,1,0),yaw||0);car.v.set(0,0,0);car.w.set(0,0,0);camInit=false},st:()=>({x:car.p.x.toFixed(1),y:car.p.y.toFixed(2),z:car.p.z.toFixed(1),v:car.v.length().toFixed(2),up:_up.y.toFixed(2),surface})};
 }
 </script></body></html>
