@@ -658,13 +658,13 @@ $('bLink').addEventListener('click',async()=>{audioInit();$('pair').style.displa
   try{const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){$('qr').textContent='QR unavailable, type the code'}
   try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
     RW.ch=sb.channel('ridgeline-wheel-'+RW.code,{config:{broadcast:{self:false}}});
-    RW.ch.on('broadcast',{event:'w'},({payload})=>{RW.a=clamp(+payload.a||0,-1.6,1.6);RW.h=payload.h?1:0;RW.g=payload.g?1:0;RW.b=payload.b?1:0;RW.d=payload.d?1:0;RW.p=+payload.p||0;RW.last=performance.now();
+    RW.ch.on('broadcast',{event:'w'},({payload})=>{RW.a=clamp(+payload.a||0,-1.6,1.6);RW.h=payload.h?1:0;RW.g=payload.g?1:0;RW.b=payload.b?1:0;RW.d=payload.d?1:0;RW.p=+payload.p||0;RW.l=+payload.l||0;RW.last=performance.now();
       if(!RW.linked){RW.linked=true;pst('PHONE CONNECTED · starting...',true);beep(900,.08);setTimeout(()=>{if(state!=='play')go('remote')},700)}});
     RW.ch.on('broadcast',{event:'b'},({payload})=>{const k=payload&&payload.k;RW.last=performance.now();if(state!=='play')return;if(k==='jump')jump();else if(k==='reset')resetTruck();else if(k==='lights')toggleLights();else if(k==='cam')cycleCam()});
     RW.ch.subscribe(st=>{if(st==='SUBSCRIBED'){RW.ok=true;pst('Waiting for your phone...')}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){RW.ok=false;pst('Could not reach the link server. Open this from gluebox.net.')}});
     setInterval(()=>{if(RW.ok)try{RW.ch.send({type:'broadcast',event:'ack',payload:{tilt:RW.tilt?1:0}})}catch(e){}},400)}
   catch(e){pst('Could not reach the link server. Open this from gluebox.net.')}});
-let rwLost=false;const drift={pts:0,t:0,idle:0,ang:0,best:0},rum={v:0,lc:0};try{drift.best=+localStorage.getItem('ridgeline-drift')||0}catch(e){}
+let rwLost=false,lookYaw=0;const _up0=new THREE.Vector3(0,1,0);const drift={pts:0,t:0,idle:0,ang:0,best:0},rum={v:0,lc:0};try{drift.best=+localStorage.getItem('ridgeline-drift')||0}catch(e){}
 // send rumble to the phone ~12 times a second while something is shaking
 setInterval(()=>{if(MODE==='remote'&&RW.ok&&state==='play'&&rum.v>.08)try{RW.ch.send({type:'broadcast',event:'rz',payload:{v:+rum.v.toFixed(2)}})}catch(e){}},80);
 
@@ -812,10 +812,12 @@ function step(dt){const play=state==='play';
   if(!camInit){camPos.copy(car.p).add(V(0,4,9));camInit=true}
   _fw.set(0,0,-1).applyQuaternion(car.q);const flat=_a.set(_fw.x,0,_fw.z).normalize();shake=Math.max(0,shake-dt);const sh=shake*.4+(surface==='road'?0:Math.min(.04,Math.abs(vlong)*.002));
   if(state==='garage'){gAng+=dt*.3;const dd=PHONE?9:7.5;cam.position.set(car.p.x+Math.sin(gAng)*dd,car.p.y+(PHONE?3.4:2.2),car.p.z+Math.cos(gAng)*dd);cam.lookAt(car.p.x,car.p.y+(PHONE?-1.2:.2),car.p.z);if(!PHONE&&innerWidth>700)cam.translateX(-2.4);cam.fov=PHONE?60:52}
-  else if(camMode===0){const want=_b.copy(car.p).addScaledVector(flat,-8.5).add(V(0,3.4,0));const gy=Math.max(hAt(want.x,want.z),0)+1.2;if(want.y<gy)want.y=gy;camPos.lerp(want,Math.min(1,dt*4));cam.position.copy(camPos);camLook.lerp(_c.copy(car.p).addScaledVector(flat,4).add(V(0,1.2,0)),Math.min(1,dt*8));cam.lookAt(camLook);cam.fov=68+clamp(Math.abs(vlong)*.4,0,12)}
+  {const live=MODE==='remote'&&performance.now()-RW.last<1200;const l=live?RW.l||0:0;const t=Math.abs(l)<.1?0:clamp((l-Math.sign(l)*.1)*1.6,-1.6,1.6);lookYaw+=(t-lookYaw)*Math.min(1,dt*10)}
+  if(state==='garage'){}
+  else if(camMode===0){if(Math.abs(lookYaw)>.01)flat.applyAxisAngle(_up0,lookYaw);const want=_b.copy(car.p).addScaledVector(flat,-8.5).add(V(0,3.4,0));const gy=Math.max(hAt(want.x,want.z),0)+1.2;if(want.y<gy)want.y=gy;camPos.lerp(want,Math.min(1,dt*4));cam.position.copy(camPos);camLook.lerp(_c.copy(car.p).addScaledVector(flat,4).add(V(0,1.2,0)),Math.min(1,dt*8));cam.lookAt(camLook);cam.fov=68+clamp(Math.abs(vlong)*.4,0,12)}
   else{// your head rides the bumps a little behind the truck
     const acc=_d.copy(car.v).sub(prevV).divideScalar(Math.max(dt,1e-3));prevV.copy(car.v);_qi.copy(car.q).invert();acc.applyQuaternion(_qi);headOff.x+=(clamp(-acc.x*.004,-.06,.06)-headOff.x)*Math.min(1,dt*6);headOff.y+=(clamp(-acc.y*.003,-.06,.06)-headOff.y)*Math.min(1,dt*8);
-    const seat=camMode===1?V(-.42+headOff.x,1.04+headOff.y,.3):V(0,1.05,-1.2);cam.position.copy(seat.applyQuaternion(car.q).add(car.p));cam.quaternion.copy(car.q);cam.rotateX(camMode===1?-.1:-.05);cam.rotateZ(headOff.x*.6);cam.fov=camMode===1?74:70}
+    const seat=camMode===1?V(-.42+headOff.x,1.04+headOff.y,.3):V(0,1.05,-1.2);cam.position.copy(seat.applyQuaternion(car.q).add(car.p));cam.quaternion.copy(car.q);cam.rotateY(lookYaw);cam.rotateX(camMode===1?-.1:-.05);cam.rotateZ(headOff.x*.6);cam.fov=camMode===1?74:70}
   cam.position.x+=(Math.random()-.5)*sh;cam.position.y+=(Math.random()-.5)*sh;cam.updateProjectionMatrix();
   // ---- sun + shadows follow the truck, sky follows the camera
   sun.position.copy(car.p).addScaledVector(sunDir,200);sun.target.position.copy(car.p);sky.position.copy(cam.position);sunSpr.position.copy(cam.position).addScaledVector(sunDir,2600);

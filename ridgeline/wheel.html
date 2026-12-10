@@ -54,7 +54,7 @@ button.on{background:#ff8a2a;color:#1a0a00;border-color:#ff8a2a}
 <div class="l"><button class="ped" id="drift">DRIFT</button><button class="ped" id="brake">BRAKE</button></div>
 <div class="r"><button class="ped" id="gas">GAS</button></div>
 <div id="tilt"><i></i><b>GO</b><u>STOP</u></div>
-<div id="ang">Turn the phone to steer. Flick it up fast to jump. Pedals here, or arrow keys on your PC.</div>
+<div id="ang">Turn the phone to steer. Swing it left or right to look around. Flick it up fast to jump. Pedals here, or arrow keys on your PC.</div>
 <div id="start">
   <h1>WHEEL</h1>
   <p>Hold your phone sideways like a steering wheel. It will connect to the Ridgeline game on your PC.</p>
@@ -76,7 +76,7 @@ function vib(ms){if(!buzzOn)return;try{navigator.vibrate&&navigator.vibrate(ms)}
 // pedals: hold to press, can hold several at once with different fingers
 const ped=(id,k)=>{const el=$(id),on=e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(x){}P[k]=1;el.classList.add('on');vib(12);send('w',pkt())},off=()=>{P[k]=0;el.classList.remove('on');send('w',pkt())};
   el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off)};
-const pkt=()=>({a:+ang.toFixed(3),p:+pitch.toFixed(3),h:horn?1:0,g:P.g,b:P.b,d:P.d});
+let look=0;const pkt=()=>({a:+ang.toFixed(3),p:+pitch.toFixed(3),l:+look.toFixed(3),h:horn?1:0,g:P.g,b:P.b,d:P.d});
 // tilt pedals (switched on from the PC): tip the phone away from you to go, toward you to brake
 let pitch=0,tiltMode=false;
 function tiltUI(){const t=$('tilt');if(!tiltMode){t.style.display='none';return}t.style.display='block';const v=Math.abs(pitch)<.08?0:Math.max(-1,Math.min(1,(pitch-Math.sign(pitch)*.08)/.37));
@@ -95,7 +95,7 @@ $('go').addEventListener('click',async()=>{const code=$('code').value.trim().toU
   $('start').style.display='none';status('CONNECTING...');cal.q=null;
   try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
     ch=sb.channel('ridgeline-wheel-'+code,{config:{broadcast:{self:false}}});
-    ch.on('broadcast',{event:'ack'},({payload})=>{lastAck=performance.now();const tm=!!(payload&&payload.tilt);if(tm!==tiltMode){tiltMode=tm;vib(40);$('ang').textContent=tm?'TILT PEDALS: tip the phone away to go, toward you to brake. Tap CENTER while holding it level.':'Turn the phone to steer. Flick it up fast to jump. Pedals here, or arrow keys on your PC.'}});
+    ch.on('broadcast',{event:'ack'},({payload})=>{lastAck=performance.now();const tm=!!(payload&&payload.tilt);if(tm!==tiltMode){tiltMode=tm;vib(40);$('ang').textContent=tm?'TILT PEDALS: tip the phone away to go, toward you to brake. Tap CENTER while holding it level.':'Turn the phone to steer. Swing it left or right to look around. Flick it up fast to jump. Pedals here, or arrow keys on your PC.'}});
     // rumble from the game: bumps, rough ground, drifting, crashes
     ch.on('broadcast',{event:'rz'},({payload})=>{const v=Math.max(0,Math.min(1,+payload.v||0));if(v>.08)vib(Math.round(15+v*60))});
     ch.subscribe(s=>{if(s==='SUBSCRIBED'){ok=true;status('WAITING FOR PC',false);send('b',{k:'hello'})}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){ok=false;status('CONNECTION LOST')}})}
@@ -106,7 +106,7 @@ let jUp=0,jCool=0;
 addEventListener('devicemotion',e=>{const a=e.acceleration,g=e.accelerationIncludingGravity;if(!a||!g||a.x==null||g.x==null)return;const gx=g.x-a.x,gy=g.y-a.y,gz=g.z-a.z,gl=Math.hypot(gx,gy,gz)||1;
   const up=(a.x*gx+a.y*gy+a.z*gz)/gl;const now=performance.now();if(now<jCool)return;if(up>9)jUp=now;else if(up<-7&&now-jUp<380){jCool=now+900;jUp=0;send('b',{k:'jump'});vib(60)}});
 // send the wheel angle ~25 times a second; the PC answers so we can show it's linked
-let lastNotch=0;setInterval(()=>{if(GY.have&&cal.q){_r.copy(cal.q).invert().multiply(GY.q);_e.setFromQuaternion(_r,'YXZ');ang=Math.max(-1.6,Math.min(1.6,-_e.z));pitch=Math.max(-1,Math.min(1,-_e.x))}
+let lastNotch=0;setInterval(()=>{if(GY.have&&cal.q){_r.copy(cal.q).invert().multiply(GY.q);_e.setFromQuaternion(_r,'YXZ');ang=Math.max(-1.6,Math.min(1.6,-_e.z));pitch=Math.max(-1,Math.min(1,-_e.x));look=_e.y}
   tiltUI();
   // little click when the wheel passes straight-ahead and every 45 degrees, so you can feel where center is
   const notch=Math.floor(ang/(Math.PI/4));if(notch!==lastNotch){vib(Math.min(notch,lastNotch)===-1&&Math.max(notch,lastNotch)===0?25:8);lastNotch=notch}
