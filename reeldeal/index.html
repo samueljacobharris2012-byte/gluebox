@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Reel Deal</title>
+<meta name="claude:search" content="Reel Deal: your phone is the fishing rod. Scan the QR code, flick the phone forward to cast off a dock at sunset, jerk it up to hook a bite, and crank a reel on the phone screen to land bass, trout, pike, koi and the lake legend. Collection book, records. Mouse works too.">
+<style>
+/* VOICE: lazy golden-hour lake, cozy with a little thrill
+   IDEA: a wooden dock at sunset, a bobber on glassy water
+   PICTURE: the rod bending hard as a big fish splashes out of the lake
+   COLOUR and TYPE: lake teal #0e3a44, sunset amber #ffb04a, bobber red #e8321a, paper cream #fff4e0; Rubik
+   LAYOUT: full-screen game, prompts center, tension meter right, catch card center */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
+#c,#hc{position:fixed;inset:0;width:100vw;height:100vh;display:block}#hc{pointer-events:none;z-index:2}
+#menu{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at center,#3a2a1acc,#0a0806f0 75%);text-align:center;padding:20px}
+#menu h1{margin:0;font:900 clamp(60px,12vw,140px)/.9 Rubik,system-ui;color:#ffb04a;text-shadow:0 6px 0 #5a2a08,0 0 30px #ffb04a55}
+#menu .sub{font-size:clamp(14px,2vw,20px);letter-spacing:5px;color:#fff4e0;opacity:.85}
+#pair{display:flex;gap:22px;align-items:center;background:#000a;border:2px solid #ffb04a55;border-radius:16px;padding:16px 22px;text-align:left}
+#qr{background:#fff;padding:10px;border-radius:8px;width:190px;height:190px}#qr svg{width:170px;height:170px;display:block}
+#pair .t{font-size:15px;letter-spacing:2px;color:#ffd08a;font-weight:700}#pair .code{font:900 62px Rubik,system-ui;letter-spacing:12px;color:#ffb04a;line-height:1.1}#pair .u{font-size:13px;opacity:.65;word-break:break-all;max-width:300px}
+#pair .s{font-size:16px;font-weight:700;margin-top:6px;color:#ffd38a}#pair .s.ok{color:#5aff9a}
+.btn{font:900 22px Rubik,system-ui;min-height:56px;min-width:220px;padding:0 20px;border-radius:12px;border:0;background:#ffb04a;color:#2a1404;cursor:pointer}
+.btn.alt{background:#ffffff14;color:#fff;border:2px solid #ffffff55;min-width:160px;font-size:18px}
+#menu .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#menu .how{font-size:15px;line-height:1.5;opacity:.78;max-width:740px}#menu .hi{font-size:18px;color:#5aff9a;font-weight:700;min-height:1em}
+@media (max-height:640px){#qr{width:150px;height:150px}#qr svg{width:130px;height:130px}#pair .code{font-size:44px}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&display=swap" rel="stylesheet">
+</head><body>
+<canvas id="c"></canvas><canvas id="hc"></canvas>
+<div id="menu"><h1>REEL DEAL</h1><div class="sub">YOUR PHONE IS THE FISHING ROD</div><div class="hi" id="hi"></div>
+ <div id="pair"><div id="qr"></div><div><div class="t">SCAN WITH YOUR PHONE</div><div class="code" id="pcode">----</div><div class="u" id="purl"></div><div class="s" id="pst">Starting link...</div></div></div>
+ <div class="row"><button class="btn" id="bStart">GO FISHING</button><button class="btn alt" id="bFull">FULL SCREEN</button></div>
+ <div class="how">Hold the phone like a rod handle, pointing at the screen, and tap CENTER. Raise it, then flick it forward to cast. When the bobber goes under, jerk the phone up to hook. Spin your finger round the circle on the phone to reel; ease off when the line goes red. No phone? Hold the mouse to charge a cast, click to hook, hold Space to reel.</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c'),hc=$('hc'),hg=hc.getContext('2d'),menu=$('menu');
+const errBox=document.createElement('div');errBox.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:30;color:#ff6a5a;background:#000c;font:12px/1.4 monospace;padding:8px;white-space:pre-wrap;display:none;pointer-events:none';document.body.appendChild(errBox);
+const showErr=t=>{if(errBox.style.display==='block')return;errBox.style.display='block';errBox.textContent='ERROR: '+t};addEventListener('error',e=>showErr((e.message||'')+' @'+(e.lineno||'')));
+// ============================================================= phone pad link (Supabase broadcast; the phone page is gluebox.net/phone)
+// The phone reports raw orientation (alpha, beta, gamma), rotation rate, acceleration, touches and crank turns; all the math happens here.
+const PAD={o:null,so:0,m:0,rr:[0,0,0],acc:[0,0,0],last:0,linked:false,ok:false,ch:null,code:'',f:[0,1],cfg:{},onDown:null,onUp:null,onBtn:null,onLink:null,crank:0};
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+function padSend(ev,p){if(PAD.ok)try{PAD.ch.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
+function padBuzz(p){padSend('buzz',{p})}
+function padLive(){return performance.now()-PAD.last<1500}
+function padSet(cfg){PAD.cfg=Object.assign({},PAD.cfg,cfg)}
+function padTake(p){if(p.o)PAD.o=p.o;PAD.so=p.so||0;if(p.rr)PAD.rr=p.rr;if(p.acc)PAD.acc=p.acc;PAD.last=performance.now()}
+async function padInit(qrEl,codeEl,urlEl,statusFn){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';PAD.code=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');codeEl.textContent=PAD.code;
+  const url=location.origin+'/phone/?r='+PAD.code;urlEl.textContent=url.replace(/^https?:\/\//,'');
+  try{const q=qrcode(0,'M');q.addData(url);q.make();qrEl.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){qrEl.textContent='type the code'}
+  try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+    PAD.ch=sb.channel('pad-'+PAD.code,{config:{broadcast:{self:false}}});
+    PAD.ch.on('broadcast',{event:'p'},({payload})=>{padTake(payload);PAD.m=payload.m;PAD.crank+=payload.cr||0;if(!PAD.linked){PAD.linked=true;statusFn('PHONE CONNECTED',true);PAD.onLink&&PAD.onLink()}});
+    PAD.ch.on('broadcast',{event:'d'},({payload})=>{padTake(payload);PAD.m=1;PAD.onDown&&PAD.onDown(payload)});
+    PAD.ch.on('broadcast',{event:'u'},({payload})=>{padTake(payload);PAD.m=0;PAD.onUp&&PAD.onUp(payload)});
+    PAD.ch.on('broadcast',{event:'b'},({payload})=>{padTake(payload);PAD.onBtn&&PAD.onBtn(payload.id,payload)});
+    PAD.ch.subscribe(s=>{if(s==='SUBSCRIBED'){PAD.ok=true;statusFn('Waiting for your phone...')}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){PAD.ok=false;statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}});
+    setInterval(()=>padSend('ack',{cfg:PAD.cfg}),500)}catch(e){statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}}
+// the phone's axes in the earth frame (x east, y north, z up): R = Rz(alpha) Rx(beta) Ry(gamma)
+function padAxes(){if(!PAD.o)return null;const D=Math.PI/180,[a,b,g]=PAD.o.map(v=>v*D);const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  const X=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg],Y=[-sa*cb,ca*cb,sb],Z=[ca*sg+sa*sb*cg,sa*sg-ca*sb*cg,cb*cg];const k=((PAD.so%360)+360)%360,neg=v=>v.map(x=>-x);
+  // U = the top of the screen as you see it, Rt = its right edge, Z = out of the screen toward your face
+  const U=k===90?X:k===270?neg(X):k===180?neg(Y):Y,Rt=k===90?neg(Y):k===270?Y:k===180?neg(X):X;return{U,Rt,Z,B:neg(Z)}}
+// remember which way the PC screen is: the horizontal direction of one phone axis right now
+function padCal(axis){const ax=padAxes();if(!ax)return false;const v=ax[axis];const l=Math.hypot(v[0],v[1]);if(l<.2)return false;PAD.f=[v[0]/l,v[1]/l];return true}
+// an earth-frame vector as a scene vector: -z is toward the PC screen, +y is up
+function padScene(v,out){const f=PAD.f,r=[f[1],-f[0]];return out.set(v[0]*r[0]+v[1]*r[1],v[2],-(v[0]*f[0]+v[1]*f[1]))}
+
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();const SKYC=new THREE.Color('#e8a868');scene.fog=new THREE.Fog(SKYC,40,240);
+const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.05,800);cam.position.set(0,1.7,.6);
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rr=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+function cnvT(w,h,fn,rep){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1])}return t}
+const glowT=cnvT(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75},o));
+// ============================================================= sky, sun, far shore
+const sunDir=V(.35,.12,-1).normalize();
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.MeshBasicMaterial({map:cnvT(8,512,(g)=>{const r=g.createLinearGradient(0,0,0,512);r.addColorStop(0,'#3a5a8a');r.addColorStop(.3,'#a87a8a');r.addColorStop(.46,'#ffb06a');r.addColorStop(.5,'#ffd8a0');r.addColorStop(.52,'#3a3a3a');r.addColorStop(1,'#1a1a1a');g.fillStyle=r;g.fillRect(0,0,8,512)}),side:THREE.BackSide,fog:false,depthWrite:false})));
+{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:'#ffd890',fog:false,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(140,140,1);s.position.copy(sunDir).multiplyScalar(500);scene.add(s);const d=new THREE.Mesh(new THREE.CircleGeometry(14,32),new THREE.MeshBasicMaterial({color:'#fff0c8',fog:false}));d.position.copy(sunDir).multiplyScalar(498);d.lookAt(0,0,0);scene.add(d)}
+scene.add(new THREE.HemisphereLight('#ffd8b0','#2a3a3a',.7));const sun=new THREE.DirectionalLight('#ffc888',1.6);sun.position.copy(sunDir).multiplyScalar(60).setY(25);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:120});scene.add(sun);
+// far hills and a ring of pines round the lake
+for(const [d,col,hh] of[[330,'#4a4a5a',60],[200,'#2a3a2a',26]]){const sh=new THREE.Shape();sh.moveTo(-500,-5);for(let x=-500;x<=500;x+=10)sh.lineTo(x,hh*(.5+.5*Math.sin(x*.013+d)*Math.cos(x*.031)));sh.lineTo(500,-5);const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:col}));m.position.z=-d;scene.add(m)}
+{const g=new THREE.ConeGeometry(2.2,9,7),m=new THREE.MeshStandardMaterial({color:'#1e3420',flatShading:true});const L=[];for(let i=0;i<500;i++){const a=rr(-1.6,1.6),d=rr(120,190);L.push([Math.sin(a)*d,-Math.cos(a)*d,rr(.7,1.8)])}for(let i=0;i<160;i++){const x=rr(-40,40)*(Math.random()<.5?-1:1),z=rr(-10,20);if(Math.abs(x)<14)continue;L.push([x+Math.sign(x)*20,z,rr(.7,1.5)])}
+ const im=new THREE.InstancedMesh(g,m,L.length);const d=new THREE.Object3D();L.forEach((t,i)=>{d.position.set(t[0],t[2]*4.5-1,t[1]);d.scale.setScalar(t[2]);d.updateMatrix();im.setMatrixAt(i,d.matrix)});scene.add(im)}
+// near shore banks on both sides
+for(const sx of[-1,1]){const g=new THREE.PlaneGeometry(60,60,30,30);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.4+Math.max(0,(x*sx+30)*-.02)+Math.sin(x*.3)*Math.cos(z*.25)*.3)}g.computeVertexNormals();const m=new THREE.Mesh(g,M('#4a5a2a'));m.position.set(sx*42,-.3,8);m.receiveShadow=true;scene.add(m)}
+// ============================================================= the lake (wavy, sun glitter)
+const water=new THREE.Mesh(new THREE.PlaneGeometry(700,700,120,120),new THREE.ShaderMaterial({uniforms:{t:{value:0},sun:{value:sunDir},deep:{value:new THREE.Color('#0e3a44')},sky:{value:new THREE.Color('#e8a868')},rip:{value:new THREE.Vector4(0,0,-99,0)}},
+  vertexShader:`uniform float t;uniform vec4 rip;varying vec3 wp;varying vec3 nrm;
+   float h(vec2 p){float r=length(p-rip.xy);float ring=rip.w*sin(r*6.-(t-rip.z)*9.)*exp(-r*.5)*smoothstep(0.,.3,t-rip.z)*exp(-(t-rip.z)*1.2);return sin(p.x*.35+t*1.1)*.05+sin(p.y*.5-t*1.4)*.04+sin((p.x+p.y)*1.3+t*2.)*.015+ring;}
+   void main(){vec3 p=position;vec4 w=modelMatrix*vec4(p,1.);float e=.2;float c=h(w.xz);w.y+=c;nrm=normalize(vec3(h(w.xz-vec2(e,0.))-h(w.xz+vec2(e,0.)),2.*e,h(w.xz-vec2(0.,e))-h(w.xz+vec2(0.,e))));wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform vec3 sun,deep,sky;uniform float t;varying vec3 wp;varying vec3 nrm;
+   float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+   void main(){vec3 v=normalize(cameraPosition-wp);vec3 n=normalize(nrm+vec3(sin(wp.x*3.+t*2.)*.03,0.,cos(wp.z*3.7-t*2.3)*.03));float fr=pow(1.-max(dot(n,v),0.),3.);
+    vec3 col=mix(deep,sky,.15+fr*.75);vec3 r=reflect(-v,n);float sp=pow(max(dot(r,sun),0.),180.);col+=vec3(1.,.85,.6)*sp*3.;
+    float g=step(.985,hs(floor(wp.xz*6.)+floor(t*3.)))*smoothstep(.85,1.,dot(r,sun));col+=vec3(1.,.8,.5)*g;
+    float d=length(cameraPosition-wp);col=mix(col,sky,smoothstep(60.,260.,d));gl_FragColor=vec4(col,1.);}`}));
+water.rotation.x=-Math.PI/2;water.position.set(0,0,-200);scene.add(water);
+// lily pads, cattails, a rowboat, a cabin on the far left shore
+{const lp=new THREE.InstancedMesh(new THREE.CircleGeometry(.5,10,.3,5.6),M('#3a6a2a',{side:THREE.DoubleSide}),70);const d=new THREE.Object3D();for(let i=0;i<70;i++){const sx=Math.random()<.5?-1:1;d.position.set(sx*rr(6,16),.03,rr(-18,2));d.rotation.set(-Math.PI/2,0,rr(0,6));d.scale.setScalar(rr(.6,1.4));d.updateMatrix();lp.setMatrixAt(i,d.matrix)}scene.add(lp);
+ const ct=new THREE.InstancedMesh(new THREE.CylinderGeometry(.015,.02,1.6,4),M('#6a7a3a'),160),hd=new THREE.InstancedMesh(new THREE.CylinderGeometry(.04,.04,.25,6),M('#5a3a1a'),160);for(let i=0;i<160;i++){const sx=Math.random()<.5?-1:1;const x=sx*rr(9,14),z=rr(-6,6);d.position.set(x,.6,z);d.rotation.set(rr(-.15,.15),0,rr(-.15,.15));d.scale.setScalar(1);d.updateMatrix();ct.setMatrixAt(i,d.matrix);d.position.y=1.35;d.updateMatrix();hd.setMatrixAt(i,d.matrix)}scene.add(ct,hd)}
+const boat=new THREE.Group();boat.position.set(-9,0,-14);boat.rotation.y=.6;scene.add(boat);{const w=M('#8a4a2a');const hull=new THREE.Mesh(new THREE.CylinderGeometry(.8,.5,3.6,12,1,true,0,Math.PI),M('#c84a2a',{side:THREE.DoubleSide}));hull.rotation.set(Math.PI/2,0,Math.PI);hull.scale.set(1,1,.6);boat.add(hull);const s=new THREE.Mesh(new THREE.BoxGeometry(1.5,.06,.3),w);s.position.y=.05;boat.add(s)}
+{const g=new THREE.Group();g.position.set(-38,.3,-40);g.rotation.y=.8;scene.add(g);const b=new THREE.Mesh(new THREE.BoxGeometry(7,4,6),M('#6a4a2e'));b.position.y=2;b.castShadow=true;g.add(b);const r=new THREE.Mesh(new THREE.CylinderGeometry(.01,5.4,2.6,4),M('#3a2a22'));r.rotation.y=Math.PI/4;r.scale.z=.85;r.position.y=5.3;g.add(r);const win=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1),new THREE.MeshBasicMaterial({color:'#ffd890'}));win.position.set(1.5,2.2,3.01);g.add(win);const L=new THREE.PointLight('#ffb050',.8,12);L.position.set(1.5,2.2,4);g.add(L)}
+// the dock you stand on
+{const pl=cnvT(64,512,(g,w,h)=>{g.fillStyle='#8a6a48';g.fillRect(0,0,w,h);for(let i=0;i<60;i++){g.fillStyle='rgba(0,0,0,.12)';g.fillRect(rr(0,w),rr(0,h),1,rr(20,100))}});
+ for(let i=-6;i<=6;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(.26,.07,9),new THREE.MeshStandardMaterial({map:pl,color:i%2?'#a08060':'#907050',roughness:.85}));b.position.set(i*.27,.5,-1.5);b.receiveShadow=b.castShadow=true;scene.add(b)}
+ for(const sx of[-1.7,1.7])for(let z=2.5;z>-6.5;z-=2.5){const p=new THREE.Mesh(new THREE.CylinderGeometry(.11,.12,2.2,8),M('#4a3624'));p.position.set(sx,-.3,z);scene.add(p)}
+ const box=new THREE.Group();box.position.set(-1.1,.54,-.4);scene.add(box);const tb=new THREE.Mesh(new THREE.BoxGeometry(.6,.3,.35),M('#2a6a4a'));tb.position.y=.15;tb.castShadow=true;box.add(tb);const hdl=new THREE.Mesh(new THREE.TorusGeometry(.08,.015,6,12,Math.PI),M('#222'));hdl.position.y=.32;box.add(hdl);
+ const bucket=new THREE.Mesh(new THREE.CylinderGeometry(.2,.16,.4,14,1,true),M('#8a9aa8',{metalness:.6,side:THREE.DoubleSide}));bucket.position.set(1.1,.74,-.2);scene.add(bucket)}
+// ============================================================= the rod: segments that bend toward the line, a reel, the line, the bobber
+const rod=new THREE.Group();scene.add(rod);const RL=2.6,RS=10;const rodSegs=[];const rodM=M('#2a2a30',{metalness:.4,roughness:.35}),cork=M('#c8a070',{roughness:.95});
+for(let i=0;i<RS;i++){const r0=.018-i*.0015,m=new THREE.Mesh(new THREE.CylinderGeometry(Math.max(.004,r0-.0015),r0,1,8),i<2?cork:rodM);m.castShadow=true;rod.add(m);rodSegs.push(m)}
+const reel=new THREE.Group();scene.add(reel);{const sp=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.04,16),M('#b8bcc0',{metalness:.9,roughness:.25}));sp.rotation.z=Math.PI/2;reel.add(sp);const h=new THREE.Mesh(new THREE.BoxGeometry(.015,.07,.015),M('#222'));h.position.set(.035,-.03,0);reel.add(h);var reelHandle=h}
+const lineG=new THREE.BufferGeometry();const LP=24,linePos=new Float32Array(LP*3);lineG.setAttribute('position',new THREE.BufferAttribute(linePos,3));const line=new THREE.Line(lineG,new THREE.LineBasicMaterial({color:'#f4f4e8',transparent:true,opacity:.7}));line.frustumCulled=false;scene.add(line);
+const bob=new THREE.Group();scene.add(bob);{const t=new THREE.Mesh(new THREE.SphereGeometry(.06,12,8,0,Math.PI*2,0,Math.PI/2),M('#e8321a',{roughness:.4}));bob.add(t);const b=new THREE.Mesh(new THREE.SphereGeometry(.06,12,8,0,Math.PI*2,Math.PI/2,Math.PI/2),M('#f4f4f0',{roughness:.4}));bob.add(b);const st=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.08,5),M('#111'));st.position.y=.08;bob.add(st)}
+// ============================================================= fish
+const SPECIES=[{n:'BLUEGILL',w:[.1,.6],rare:30,col:'#3a7a9a',belly:'#e8c060',len:.18,pull:.35},{n:'YELLOW PERCH',w:[.2,1],rare:24,col:'#9aa83a',belly:'#f0e0a0',len:.24,pull:.4,stripes:'#3a4a1a'},
+ {n:'LARGEMOUTH BASS',w:[.8,4.5],rare:18,col:'#4a6a2a',belly:'#e8e0b0',len:.4,pull:.7,far:6},{n:'RAINBOW TROUT',w:[.6,3.5],rare:14,col:'#7a8a9a',belly:'#f4e8e0',len:.4,pull:.65,band:'#e86a8a',far:10},
+ {n:'CHANNEL CATFISH',w:[1.5,9],rare:10,col:'#5a5a62',belly:'#d8d0c0',len:.6,pull:.8,whisk:1,far:14},{n:'NORTHERN PIKE',w:[2,11],rare:7,col:'#4a5a2a',belly:'#e8e8c0',len:.8,pull:.9,spots:'#e8e0a0',far:20},
+ {n:'OLD BOOT',w:[.8,.8],rare:6,junk:1,pull:.2},{n:'GOLDEN KOI',w:[1,5],rare:3,col:'#ffa020',belly:'#fff0c0',len:.45,pull:.6,gold:1,far:12},{n:'THE LAKE LEGEND',w:[30,60],rare:.6,col:'#1a3a5a',belly:'#7aa8c8',len:1.6,pull:1.25,far:28,legend:1}];
+function fishMesh(sp,len){const g=new THREE.Group();if(sp.junk){const b=new THREE.Mesh(new THREE.BoxGeometry(.14,.28,.1),M('#4a3a22'));b.position.y=.08;g.add(b);const f=new THREE.Mesh(new THREE.BoxGeometry(.14,.1,.3),M('#3a2a18'));f.position.set(0,-.08,.1);g.add(f);return g}
+  const tex=cnvT(128,64,(c,w,h)=>{const gr=c.createLinearGradient(0,0,0,h);gr.addColorStop(0,sp.col);gr.addColorStop(.55,sp.col);gr.addColorStop(.7,sp.belly);gr.addColorStop(1,sp.belly);c.fillStyle=gr;c.fillRect(0,0,w,h);
+    if(sp.stripes)for(let x=10;x<w;x+=18){c.fillStyle=sp.stripes;c.fillRect(x,0,7,h*.6)}if(sp.band){c.fillStyle=sp.band;c.fillRect(0,h*.42,w,h*.12)}if(sp.spots)for(let i=0;i<40;i++){c.fillStyle=sp.spots;c.beginPath();c.ellipse(rr(0,w),rr(0,h*.6),3,1.5,0,0,7);c.fill()}for(let i=0;i<500;i++){c.fillStyle=`rgba(0,0,0,${rr(.03,.1)})`;c.fillRect(rr(0,w),rr(0,h),1,1)}});
+  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.35,metalness:sp.gold?.6:.15,emissive:sp.legend?'#103050':'#000',emissiveIntensity:.5});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.5,20,12),mat);body.scale.set(.32,.45,1);body.rotation.y=Math.PI/2;g.add(body);
+  const fin=new THREE.MeshStandardMaterial({color:sp.col,roughness:.5,side:THREE.DoubleSide,transparent:true,opacity:.85});
+  const tail=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(.3,.22);s.lineTo(.22,0);s.lineTo(.3,-.22);s.lineTo(0,0);return s})()),fin);tail.position.x=.46;g.add(tail);g.userData.tail=tail;
+  const dor=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const s=new THREE.Shape();s.moveTo(-.2,0);s.lineTo(.05,.16);s.lineTo(.2,0);return s})()),fin);dor.position.y=.2;g.add(dor);
+  for(const sz of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),M('#111',{roughness:.1}));e.position.set(-.36,.05,sz*.11);g.add(e)}
+  if(sp.whisk)for(const sz of[-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.005,.002,.25,4),M('#222'));w.position.set(-.5,-.02,sz*.06);w.rotation.z=1.2;g.add(w)}
+  g.scale.setScalar(len);return g}
+// fish shadows cruising under the surface
+const shadows=[];for(let i=0;i<14;i++){const m=new THREE.Mesh(new THREE.CircleGeometry(.5,12),new THREE.MeshBasicMaterial({color:'#05141a',transparent:true,opacity:.35,depthWrite:false}));m.rotation.x=-Math.PI/2;m.scale.set(1.8,.6,1);const s={m,x:rr(-25,25),z:rr(-45,-6),a:rr(0,6.28),sp:rr(.6,1.6)};m.position.set(s.x,.02,s.z);scene.add(m);shadows.push(s)}
+// ============================================================= sounds (gentle)
+let AC=null,master=null,noiseB=null,reelSnd=null;
+function audioInit(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);noiseB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const w=AC.createBufferSource();w.buffer=noiseB;w.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=500;const g=AC.createGain();g.gain.value=.05;w.connect(f);f.connect(g);g.connect(master);w.start();
+  const r=AC.createBufferSource();r.buffer=noiseB;r.loop=true;const rf=AC.createBiquadFilter();rf.type='bandpass';rf.frequency.value=3000;rf.Q.value=6;const rg=AC.createGain();rg.gain.value=0;r.connect(rf);rf.connect(rg);rg.connect(master);r.start();reelSnd={g:rg,f:rf}}catch(e){AC=null}}
+function tone(t,d,f0,f1,v,type='sine'){if(!AC)return;const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d);const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02)}
+function noise(t,d,f,q,v,type='bandpass'){if(!AC)return;const s=AC.createBufferSource();s.buffer=noiseB;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(master);s.start(t);s.stop(t+d+.02)}
+const SFX={whoosh(p){if(!AC)return;noise(AC.currentTime,.4,800+p*1200,1.5,.15)},plop(){if(!AC)return;const t=AC.currentTime;tone(t,.12,600,200,.12);noise(t,.25,900,1,.1)},nibble(){if(!AC)return;tone(AC.currentTime,.06,500,300,.06)},
+  splash(v=1){if(!AC)return;noise(AC.currentTime,.6,700,.6,.25*v,'lowpass')},snap(){if(!AC)return;const t=AC.currentTime;tone(t,.08,2400,1800,.15,'square');noise(t,.15,4000,2,.12)},
+  catch(){if(!AC)return;const t=AC.currentTime;[523,659,784,1046].forEach((f,i)=>tone(t+i*.1,.3,f,f,.12,'triangle'))},bird(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<3;i++)tone(t+i*.12,.08,2400+rr(-200,300),3000,.02)}};
+// ============================================================= game state
+let state='menu',phase='ready',perf=0,money=0,bobT=0,biteT=0,nib=0,waitT=0,hookWin=0,fish=null,tension=0,snapT=0,lineLen=0,charge=0,mouseDown=false,spaceReel=false,showCard=0,card=null,jerk=0,castFrom=V(),castTo=V(),castT=0;
+let BOOK={};try{BOOK=JSON.parse(localStorage.getItem('reeldeal-book')||'{}');money=+localStorage.getItem('reeldeal-money')||0}catch(e){}
+function saveBook(){try{localStorage.setItem('reeldeal-book',JSON.stringify(BOOK));localStorage.setItem('reeldeal-money',money)}catch(e){}}
+const hand=V(.38,1.18,.15),dir=V(0,.3,-1).normalize(),dirS=dir.clone(),tip=V(),lure=V(),pitchHist=[];let pitchV=0,lastPitch=0;
+const mouse={x:0,y:0};addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=1-e.clientY/innerHeight*2});
+addEventListener('pointerdown',e=>{if(state!=='play'||e.target.closest('button'))return;mouseDown=true;if(showCard>0){showCard=0;return}if(phase==='bite')hook();else if(phase==='fight')spaceReel=true});
+addEventListener('pointerup',()=>{if(state!=='play')return;mouseDown=false;spaceReel=false;if(phase==='ready'&&charge>.08&&!padLive())cast(charge)});
+addEventListener('keydown',e=>{if(e.code==='Space'){spaceReel=true;if(phase==='bite')hook()}if(e.code==='KeyB')showBook=!showBook;if(e.code==='Escape'&&phase!=='fight')toMenu()});addEventListener('keyup',e=>{if(e.code==='Space')spaceReel=false});
+let showBook=false;
+PAD.cfg={big:'ROD',crank:true,hint:'Rod handle: point at the screen and tap CENTER. Raise and flick forward to cast, jerk up to hook, spin the crank to reel.',btns:[{id:'cal',label:'CENTER'},{id:'start',label:'START'},{id:'book',label:'BOOK'}],acc:'#ffb04a'};
+PAD.onLink=()=>{padCal('U');$('pst').textContent='PHONE CONNECTED · tap START on the phone';$('pst').className='s ok'};
+PAD.onBtn=id=>{if(id==='cal'){padCal('U');padBuzz(40)}if(id==='start'&&state!=='play')startGame();if(id==='book')showBook=!showBook};
+PAD.onDown=()=>{if(showCard>0){showCard=0}};
+padInit($('qr'),$('pcode'),$('purl'),(t,ok)=>{$('pst').textContent=t;$('pst').className='s'+(ok?' ok':'')});
+function startGame(){audioInit();state='play';menu.style.display='none';phase='ready';say('RAISE THE ROD, THEN FLICK IT FORWARD','',3)}
+function toMenu(){state='menu';menu.style.display='flex';$('hi').textContent=`$${money} · ${Object.keys(BOOK).length} / ${SPECIES.length} species`}
+$('bStart').addEventListener('click',startGame);$('bFull').addEventListener('click',()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}});
+toMenu();
+let msgTxt='',msgT=0,msgSub='';function say(t,s,d){msgTxt=t;msgSub=s||'';msgT=d}
+// ============================================================= casting, biting, hooking, fighting
+function cast(power){power=clamp(power,.15,1);const h=V(dirS.x,0,dirS.z).normalize();if(h.z>-.2){h.z=-.6;h.normalize()}const d=6+power*34;castFrom.copy(tip);castTo.set(tip.x+h.x*d,0,tip.z+h.z*d);castT=0;phase='flying';SFX.whoosh(power);padBuzz(30);charge=0}
+function landed(){phase='wait';lure.copy(castTo);waitT=rr(2.5,7);nib=0;SFX.plop();ripple(lure,.6)}
+function ripple(p,amp){water.material.uniforms.rip.value.set(p.x,p.z,perf,amp)}
+function pickSpecies(dist){const pool=SPECIES.filter(s=>!s.far||dist>=s.far);let tot=pool.reduce((a,s)=>a+s.rare,0),r=Math.random()*tot;for(const s of pool){r-=s.rare;if(r<=0)return s}return pool[0]}
+function hook(){if(phase!=='bite')return;const dist=Math.hypot(lure.x-tip.x,lure.z-tip.z);const sp=pickSpecies(dist);const w=+(sp.w[0]+Math.pow(Math.random(),2)*(sp.w[1]-sp.w[0])).toFixed(2);
+  fish={sp,w,stam:1,str:sp.pull*(.7+.3*w/sp.w[1]),dirA:rr(-1,1),t:0,jumpT:0};phase='fight';lineLen=dist;tension=.3;snapT=0;say('FISH ON!','',1.4);SFX.splash();padBuzz([60,40,60]);ripple(lure,1)}
+function loseFish(why){phase='ready';fish=null;say(why,'',2);tension=0}
+function landFish(){const f=fish;phase='ready';fish=null;tension=0;const prev=BOOK[f.sp.n];const rec=!prev||f.w>prev.best;BOOK[f.sp.n]={best:rec?f.w:prev.best,count:(prev?prev.count:0)+1};const val=Math.round((f.sp.junk?2:f.w*12)*(f.sp.gold?5:1)*(f.sp.legend?10:1));money+=val;saveBook();
+  card={sp:f.sp,w:f.w,rec,val,mesh:fishMesh(f.sp,f.sp.junk?1:Math.max(.5,f.sp.len*1.3))};scene.add(card.mesh);showCard=6;SFX.catch();padBuzz([80,50,80,50,200])}
+// ============================================================= update
+const _a=V(),_b=V(),_c=V();
+function step(dt){perf+=dt;water.material.uniforms.t.value=perf;
+  // rod direction: the phone's top edge, or the mouse
+  if(padLive()&&PAD.o){padScene(padAxes().U,dir).normalize()}else{dir.set(mouse.x*.9,.25+mouse.y*.8+(phase==='ready'&&mouseDown?charge*1.2:0),-1).normalize()}
+  dirS.lerp(dir,Math.min(1,dt*25)).normalize();const pitch=Math.asin(clamp(dirS.y,-1,1));pitchV=lerp(pitchV,(pitch-lastPitch)/Math.max(dt,1e-3),.5);lastPitch=pitch;pitchHist.push([perf,pitch]);while(pitchHist.length&&perf-pitchHist[0][0]>.8)pitchHist.shift();
+  // casting by flicking the phone: raised back first, then a fast forward swing
+  if(state==='play'&&phase==='ready'){if(padLive()){const hiP=Math.max(...pitchHist.map(p=>p[1]));if(hiP>.75&&pitchV<-3.2&&pitch<hiP-.35)cast(clamp(-pitchV/9,0,1))}else if(mouseDown)charge=Math.min(1,charge+dt*.7)}
+  // rod: bends toward the line in proportion to tension
+  const bend=phase==='fight'?clamp(tension,0,1.3):phase==='wait'||phase==='bite'?.12:0;const toLure=_a.copy(lure).sub(hand).normalize();
+  const p0=hand,p1=_b.copy(hand).addScaledVector(dirS,RL*.55),p2=tip.copy(hand).addScaledVector(dirS,RL);if(bend>0)p2.lerp(_c.copy(hand).addScaledVector(toLure,RL*.9),bend*.45);
+  let prev=p0.clone();for(let i=0;i<RS;i++){const u=(i+1)/RS;const q=V().copy(p0).multiplyScalar((1-u)*(1-u)).addScaledVector(p1,2*u*(1-u)).addScaledVector(p2,u*u);const s=rodSegs[i];s.position.copy(prev).add(q).multiplyScalar(.5);s.scale.y=prev.distanceTo(q);s.quaternion.setFromUnitVectors(V(0,1,0),_c.copy(q).sub(prev).normalize());prev=q}
+  tip.copy(prev);reel.position.copy(hand).addScaledVector(dirS,.32).add(V(0,-.06,0));reel.quaternion.copy(rodSegs[1].quaternion);
+  // lure flight
+  if(phase==='flying'){castT+=dt/1.1;const u=Math.min(1,castT);lure.copy(castFrom).lerp(castTo,u);lure.y=lerp(castFrom.y,0,u)+Math.sin(u*Math.PI)*4;if(u>=1)landed()}
+  else if(phase==='ready'){lure.copy(tip).add(V(0,-.6,0))}
+  // waiting: nibbles, then a bite
+  if(phase==='wait'){waitT-=dt;if(waitT<=0){if(nib<2&&Math.random()<.65){nib++;bobT=.25;waitT=rr(.8,2);SFX.nibble();padBuzz(30)}else{phase='bite';hookWin=.9;bobT=.9;SFX.plop();padBuzz(250);ripple(lure,.5)}}}
+  if(phase==='bite'){hookWin-=dt;if(padLive()&&pitchV>3)hook();if(hookWin<=0&&phase==='bite'){phase='wait';waitT=rr(2,5);nib=0;say('TOO SLOW','jerk the rod up when the bobber goes under',2)}}
+  // the fight
+  let reelRate=0;if(phase==='fight'){const f=fish;f.t+=dt;const crank=PAD.crank;PAD.crank=0;reelRate=Math.max(0,crank)*.38/Math.max(dt,.001);if(spaceReel&&!padLive())reelRate=2.2;
+    if(Math.random()<dt*.5)f.dirA=clamp(f.dirA+rr(-1,1),-1.3,1.3);const effort=f.str*(.45+.55*Math.abs(Math.sin(f.t*1.3)))*(.35+.65*f.stam);
+    // pointing the rod away from where the fish runs takes pressure off
+    const side=Math.sign(lure.x-tip.x)||1,rodSide=dirS.x;const relief=clamp(-side*rodSide*.5,-.15,.25)+(pitch>.35?.08:0);
+    const target=clamp(effort*.75+reelRate*.18-relief,0,1.6);tension=lerp(tension,target,Math.min(1,dt*4));
+    f.stam=Math.max(0,f.stam-dt*(.03+tension*.06)/Math.max(.6,f.w/6));
+    lineLen+=(effort*1.6*(1-tension*.4)-reelRate)*dt;lineLen=Math.max(0,lineLen);
+    const ang=f.dirA;lure.x=tip.x+Math.sin(ang)*lineLen*.9;lure.z=tip.z-Math.cos(ang)*Math.max(1,lineLen*.95);lure.y=-.15;
+    if(tension>1){snapT+=dt;if(Math.random()<dt*8)padBuzz(30);if(snapT>1.1){SFX.snap();padBuzz(400);loseFish('LINE SNAPPED!')}}else snapT=Math.max(0,snapT-dt*.5);
+    if(fish&&lineLen>46)loseFish('IT GOT AWAY');
+    if(fish&&Math.random()<dt*.18&&!f.sp.junk&&f.jumpT<=0&&lineLen>5){f.jumpT=1.2;SFX.splash(.7);ripple(lure,.8)}
+    if(fish&&lineLen<2.2)landFish();
+    if(reelSnd)reelSnd.g.gain.setTargetAtTime(Math.min(.08,reelRate*.03),AC.currentTime,.05);reelHandle.parent.rotation.x+=reelRate*dt*3}
+  else if(reelSnd)reelSnd.g.gain.setTargetAtTime(0,AC.currentTime,.05);
+  // bobber
+  bobT=Math.max(0,bobT-dt);bob.visible=phase!=='ready'&&phase!=='flying'||phase==='flying';bob.position.copy(lure);if(phase==='wait'||phase==='bite')bob.position.y=Math.sin(perf*2)*.02-(bobT>0?(phase==='bite'?.18:.07):0);if(phase==='fight')bob.position.y=-.2+Math.sin(perf*10)*.03;
+  // a jumping fish during the fight
+  if(fish&&fish.jumpT>0){fish.jumpT-=dt;if(!fish.jm){fish.jm=fishMesh(fish.sp,fish.sp.len);scene.add(fish.jm)}const u=1-fish.jumpT/1.2;fish.jm.visible=true;fish.jm.position.set(lure.x,Math.sin(u*Math.PI)*(1+fish.sp.len),lure.z);fish.jm.rotation.set(0,perf,Math.sin(u*Math.PI*2)*.8);if(fish.jumpT<=0){fish.jm.visible=false;SFX.splash(.6)}}
+  else if(fish&&fish.jm)fish.jm.visible=false;
+  // line: sags when slack, pulls straight under tension
+  const sag=phase==='fight'?(1-clamp(tension,0,1))*.8:phase==='flying'?0:.5;for(let i=0;i<LP;i++){const u=i/(LP-1);_a.copy(tip).lerp(lure,u);_a.y-=Math.sin(u*Math.PI)*sag*Math.min(1,tip.distanceTo(lure)/6);linePos.set([_a.x,_a.y,_a.z],i*3)}lineG.attributes.position.needsUpdate=true;
+  line.material.color.set(phase==='fight'&&tension>1?'#ff5a3a':'#f4f4e8');
+  for(const s of shadows){s.a+=rr(-.5,.5)*dt;s.x+=Math.cos(s.a)*s.sp*dt;s.z+=Math.sin(s.a)*s.sp*dt;if(s.x<-28||s.x>28)s.a=Math.PI-s.a;if(s.z<-50||s.z>-5)s.a=-s.a;s.m.position.set(s.x,.02,s.z);s.m.rotation.z=-s.a}
+  boat.position.y=Math.sin(perf*1.1)*.04;boat.rotation.z=Math.sin(perf*.9)*.03;if(Math.random()<dt*.06)SFX.bird();
+  // the catch, held up in front of you
+  if(showCard>0){showCard-=dt;card.mesh.visible=true;card.mesh.position.set(0,1.78,-.9);card.mesh.rotation.set(0,perf*1.2,Math.sin(perf*4)*.1);if(card.mesh.userData.tail)card.mesh.userData.tail.rotation.y=Math.sin(perf*12)*.4}else if(card){scene.remove(card.mesh);card=null}
+  // camera: looks where the rod points, a little
+  _a.set(dirS.x*6,1.2+dirS.y*2,-8);if(phase==='fight'||phase==='wait'||phase==='bite')_a.lerp(_b.set(lure.x,0,lure.z),.4);camLook.lerp(_a,Math.min(1,dt*2));cam.lookAt(camLook);
+  msgT=Math.max(0,msgT-dt);if(noRender)return;R.render(scene,cam);drawHud(reelRate)}
+const camLook=V(0,1,-8);
+function sizeAll(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();const dpr=Math.min(devicePixelRatio,2);hc.width=innerWidth*dpr;hc.height=innerHeight*dpr;hg.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',sizeAll);sizeAll();
+function txt(t,x,y,size,col,al='center'){hg.font=`900 ${size}px Rubik,system-ui`;hg.textAlign=al;hg.lineWidth=Math.max(3,size/7);hg.strokeStyle='rgba(0,0,0,.65)';hg.strokeText(t,x,y);hg.fillStyle=col;hg.fillText(t,x,y)}
+function drawHud(reelRate){const W=innerWidth,H=innerHeight;hg.clearRect(0,0,W,H);if(state!=='play')return;
+  txt('$'+money.toLocaleString(),24,48,30,'#ffd04a','left');txt(Object.keys(BOOK).length+' / '+SPECIES.length+' SPECIES · B = BOOK',24,74,15,'#fff4e0','left');
+  const P=phase==='ready'?(padLive()?'RAISE THE ROD, THEN FLICK IT FORWARD':charge>0?'RELEASE TO CAST':'HOLD THE MOUSE TO CHARGE A CAST'):phase==='wait'?'WAIT FOR A BITE...':phase==='bite'?(padLive()?'JERK THE ROD UP!':'CLICK!'):phase==='fight'?(padLive()?'SPIN THE CRANK TO REEL':'HOLD SPACE TO REEL'):'';
+  if(showCard<=0)txt(P,W/2,H-40,phase==='bite'?40:24,phase==='bite'?'#ff5a3a':'#fff4e0');
+  if(phase==='ready'&&charge>0&&!padLive()){hg.fillStyle='#000a';hg.fillRect(W/2-150,H-90,300,16);hg.fillStyle='#ffb04a';hg.fillRect(W/2-150,H-90,300*charge,16)}
+  if(phase==='bite'){_a.copy(lure).setY(.6).project(cam);txt('!',(_a.x+1)/2*W,(1-_a.y)/2*H,70+Math.sin(perf*20)*8,'#ff5a3a')}
+  if(phase==='fight'){const bx=W-60,by=H*.2,bh=H*.55;hg.fillStyle='#000a';hg.fillRect(bx-4,by-4,32,bh+8);const t=clamp(tension/1.2,0,1);hg.fillStyle=tension>1?'#ff4a3a':tension>.7?'#ffc040':'#5ad05a';hg.fillRect(bx,by+bh*(1-t),24,bh*t);hg.fillStyle='#fff';hg.fillRect(bx-8,by+bh*(1-1/1.2),40,3);txt('LINE',bx+12,by+bh+28,14,'#fff');
+    txt(Math.round(lineLen)+' m',W-110,by+20,22,'#fff','right');if(fish&&fish.stam<.3)txt('IT\'S TIRED!',W-110,by+48,18,'#5aff9a','right');if(tension>1)txt('EASE OFF!',W/2,H*.3,38,'#ff4a3a')}
+  if(showCard>0&&card){hg.globalAlpha=Math.min(1,showCard);const cw=Math.min(520,W*.8);hg.fillStyle='rgba(255,244,224,.94)';hg.fillRect(W/2-cw/2,H*.68,cw,150);hg.strokeStyle='#5a3a1a';hg.lineWidth=4;hg.strokeRect(W/2-cw/2,H*.68,cw,150);
+    hg.font='900 34px Rubik,system-ui';hg.textAlign='center';hg.fillStyle=card.sp.legend?'#1a3a6a':card.sp.gold?'#c87a00':'#2a1a0a';hg.fillText(card.sp.n,W/2,H*.68+44);hg.font='700 22px Rubik,system-ui';hg.fillStyle='#5a3a1a';hg.fillText(card.sp.junk?'well... it\'s a boot':card.w.toFixed(2)+' kg'+(card.rec?' · NEW RECORD!':''),W/2,H*.68+80);hg.fillText('+$'+card.val,W/2,H*.68+114);hg.font='600 14px Rubik';hg.fillText('tap to keep fishing',W/2,H*.68+138);hg.globalAlpha=1}
+  if(msgT>0){hg.globalAlpha=Math.min(1,msgT);txt(msgTxt,W/2,H*.22,38,'#ffd04a');hg.globalAlpha=1}
+  if(showBook){const bw=Math.min(560,W*.85),bh=SPECIES.length*34+70;hg.fillStyle='rgba(20,14,8,.92)';hg.fillRect(W/2-bw/2,H/2-bh/2,bw,bh);txt('FISH BOOK',W/2,H/2-bh/2+40,28,'#ffd04a');SPECIES.forEach((s,i)=>{const b=BOOK[s.n];hg.font='700 18px Rubik';hg.textAlign='left';hg.fillStyle=b?'#fff4e0':'#6a5a4a';hg.fillText(b?s.n:'???',W/2-bw/2+24,H/2-bh/2+80+i*34);hg.textAlign='right';hg.fillText(b?`best ${b.best} kg · x${b.count}`:'not caught',W/2+bw/2-24,H/2-bh/2+80+i*34)})}
+  if(PAD.linked&&!padLive())txt('PHONE SIGNAL LOST',W/2,30,16,'#ff7a5a')}
+let last=performance.now(),noRender=false;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;try{step(dt)}catch(err){showErr(String(err&&err.stack||err).slice(0,600))}}
+requestAnimationFrame(frame);
+window.__T={sim(s){noRender=true;for(let i=0;i<s*60;i++)step(1/60);noRender=false},start:startGame,cast,hook,mouse,setReel:v=>spaceReel=v,st:()=>({phase,lineLen:+lineLen.toFixed(1),tension:+tension.toFixed(2),fish:fish&&fish.sp.n,money,showCard:+showCard.toFixed(1)})};
+}
+</script></body></html>

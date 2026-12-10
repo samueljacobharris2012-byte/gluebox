@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Gluebox Phone Controller</title>
+<meta name="claude:search" content="The phone controller for Gluebox's phone-and-PC games (Blade Storm, Reel Deal, Strike Lane). Scan the QR code on the PC game and your phone becomes the sword, fishing rod or bowling ball.">
+<style>
+/* VOICE: a toy controller, friendly and huge-buttoned
+   IDEA: whatever the PC game needs, the phone becomes it
+   PICTURE: one giant pad with the game's word on it
+   COLOUR and TYPE: night ink #10121c, signal mint #4af0b0, hot coral #ff6a5a; Rubik
+   LAYOUT: whole screen is the main control, small buttons in a top strip */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{margin:0;height:100%;background:#10121c;color:#fff;font-family:Rubik,system-ui,sans-serif;overflow:hidden;touch-action:none}
+#main{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:radial-gradient(circle at 50% 60%,#1e2a3a,#10121c 70%)}
+#main.on{background:radial-gradient(circle at 50% 60%,var(--acc,#4af0b0),#10121c 75%)}
+#big{font-weight:900;font-size:clamp(40px,12vw,96px);letter-spacing:3px;color:var(--acc,#4af0b0);text-shadow:0 5px 0 #000}
+#hint{font-size:17px;opacity:.8;max-width:440px;text-align:center;padding:0 20px;line-height:1.35}
+#crank{display:none;width:min(70vmin,360px);height:min(70vmin,360px)}
+#bar{position:fixed;left:0;right:0;top:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#000a}
+#bar button{font:700 15px Rubik,system-ui,sans-serif;color:#10121c;background:#4af0b0;border:0;border-radius:10px;min-height:44px;padding:0 12px}
+#st{flex:1;font-size:13px;letter-spacing:1px;min-width:120px}#st b{color:#4af0b0}#st.bad b{color:#ff6a5a}
+#start{position:fixed;inset:0;z-index:5;background:#10121cf4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center}
+#start h1{margin:0;font-size:clamp(38px,10vw,64px);color:#4af0b0;font-weight:900}
+#start p{margin:0;font-size:18px;line-height:1.4;max-width:420px;opacity:.9}
+#code{font:900 34px Rubik,system-ui;letter-spacing:10px;text-transform:uppercase;width:210px;text-align:center;border-radius:12px;border:3px solid #4af0b0;background:#000;color:#fff;padding:6px}
+#go{font:900 24px Rubik,system-ui;background:#4af0b0;color:#10121c;border:0;border-radius:12px;min-height:60px;min-width:240px}
+#err{color:#ff9a8a;min-height:1em}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&display=swap" rel="stylesheet">
+</head><body>
+<div id="main"><div id="big">WAITING</div><svg id="crank" viewBox="-100 -100 200 200" aria-label="Reel crank"><circle r="92" fill="#1e2a3a" stroke="#4af0b0" stroke-width="6"/><circle r="70" fill="none" stroke="#ffffff22" stroke-width="2" stroke-dasharray="6 10"/><g id="arm"><rect x="-8" y="-78" width="16" height="78" rx="8" fill="#9aa8b8"/><circle cy="-74" r="20" fill="#ff6a5a" stroke="#000" stroke-width="3"/></g><circle r="14" fill="#4a5868"/></svg><div id="hint">Open a game on your PC and scan its QR code.</div></div>
+<div id="bar"><span id="st" class="bad">ROOM <b id="room">----</b> · <b id="cs">NOT CONNECTED</b></span><span id="btns"></span></div>
+<div id="start"><h1>PHONE PAD</h1><p>Your phone becomes the controller for the game on your PC. Type the code shown on the PC screen, or scan its QR code.</p>
+ <input id="code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="go">CONNECT</button><div id="err"></div></div>
+<script type="module">
+const $=id=>document.getElementById(id);
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+const qs=new URLSearchParams(location.search);if(qs.get('r'))$('code').value=qs.get('r').toUpperCase().slice(0,4);
+// raw sensors: the PC does the math, the phone just reports
+const S={o:null,rr:[0,0,0],acc:[0,0,0],peak:0,hist:[]};
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;S.o=[+e.alpha.toFixed(2),+e.beta.toFixed(2),+e.gamma.toFixed(2)]});
+addEventListener('devicemotion',e=>{const r=e.rotationRate,a=e.acceleration;if(r&&r.alpha!=null)S.rr=[r.alpha||0,r.beta||0,r.gamma||0];if(a&&a.x!=null)S.acc=[a.x||0,a.y||0,a.z||0];
+  const now=performance.now();S.hist.push([now,Math.hypot(...S.rr),Math.hypot(...S.acc)]);while(S.hist.length&&now-S.hist[0][0]>450)S.hist.shift()});
+const so=()=>((screen.orientation&&screen.orientation.angle)||window.orientation||0);
+const snap=()=>({o:S.o,so:so(),rr:S.rr.map(v=>+v.toFixed(1)),acc:S.acc.map(v=>+v.toFixed(2)),pr:Math.round(Math.max(0,...S.hist.map(h=>h[1]))),pa:+Math.max(0,...S.hist.map(h=>h[2])).toFixed(1)});
+let ch=null,ok=false,lastAck=0,held=0,crankAcc=0,cfg={big:'WAITING',hint:'',btns:[],crank:false,acc:'#4af0b0'},cfgKey='';
+function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function status(t,good){$('cs').textContent=t;$('st').className=good?'':'bad'}
+function send(event,payload){if(!ch||!ok)return;try{ch.send({type:'broadcast',event,payload})}catch(e){}}
+function applyCfg(c){const k=JSON.stringify(c);if(k===cfgKey)return;cfgKey=k;cfg=Object.assign(cfg,c);document.documentElement.style.setProperty('--acc',cfg.acc||'#4af0b0');$('big').textContent=cfg.big||'';$('hint').textContent=cfg.hint||'';
+  $('crank').style.display=cfg.crank?'block':'none';$('big').style.display=cfg.crank?'none':'block';
+  const B=$('btns');B.innerHTML='';for(const b of cfg.btns||[]){const el=document.createElement('button');el.textContent=b.label;el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();send('b',{id:b.id,...snap()});vib(15)});B.appendChild(el)}}
+// main pad: hold / release, with a snapshot of the swing at that moment
+const MN=$('main');
+MN.addEventListener('pointerdown',e=>{if(e.target.closest('#bar'))return;e.preventDefault();try{MN.setPointerCapture(e.pointerId)}catch(x){}held=1;MN.classList.add('on');send('d',snap());vib(12);if(cfg.crank)crankStart(e)});
+MN.addEventListener('pointermove',e=>{if(held&&cfg.crank)crankMove(e)});
+const up=e=>{if(!held)return;held=0;MN.classList.remove('on');send('u',snap())};MN.addEventListener('pointerup',up);MN.addEventListener('pointercancel',up);
+// crank: drag your finger round in circles
+let cA=null,armA=0;const ang=e=>{const r=$('crank').getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))};
+function crankStart(e){cA=ang(e)}function crankMove(e){const a=ang(e);let d=a-cA;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;cA=a;crankAcc+=d;armA+=d;$('arm').setAttribute('transform',`rotate(${armA*180/Math.PI})`);if(Math.abs(armA%(Math.PI*2))<.15)vib(5)}
+$('go').addEventListener('click',async()=>{const code=$('code').value.trim().toUpperCase();if(code.length!==4){$('err').textContent='Type the 4-letter code from your PC.';return}$('room').textContent=code;
+  if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
+  if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){try{await DeviceMotionEvent.requestPermission()}catch(e){}}
+  try{document.documentElement.requestFullscreen&&await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}
+  try{navigator.wakeLock&&await navigator.wakeLock.request('screen')}catch(e){}
+  $('start').style.display='none';status('CONNECTING...');
+  try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:50},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+    ch=sb.channel('pad-'+code,{config:{broadcast:{self:false}}});
+    ch.on('broadcast',{event:'ack'},({payload})=>{lastAck=performance.now();if(payload&&payload.cfg)applyCfg(payload.cfg)});
+    ch.on('broadcast',{event:'buzz'},({payload})=>vib(payload&&payload.p||40));
+    ch.subscribe(s=>{if(s==='SUBSCRIBED'){ok=true;status('WAITING FOR PC')}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){ok=false;status('CONNECTION LOST')}})}catch(e){status('COULD NOT CONNECT')}
+  setTimeout(()=>{if(!S.o)$('hint').textContent='No motion data. Open this page in Chrome from gluebox.net.'},1500)});
+setInterval(()=>{const p=snap();p.m=held;p.cr=+crankAcc.toFixed(3);crankAcc=0;send('p',p);if(ok){const live=performance.now()-lastAck<1500;status(live?'CONNECTED':'WAITING FOR PC',live)}},40);
+</script></body></html>

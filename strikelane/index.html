@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Strike Lane</title>
+<meta name="claude:search" content="Strike Lane: your phone is the bowling ball. Scan the QR code, hold the phone, swing your arm like you're bowling and let go of the screen to throw. Twist your wrist for hook spin. Real pin physics, ten frames, strikes, spares and a full scorecard in a neon retro bowling alley. Mouse works too.">
+<style>
+/* VOICE: retro neon bowling alley, friday night
+   IDEA: glossy lanes under neon, the crash of a strike
+   PICTURE: the ball hooking into the pocket, pins exploding
+   COLOUR and TYPE: alley navy #0a0c24, neon cyan #2af0ff, neon pink #ff4ab0, lane maple #e8c890; Rubik
+   LAYOUT: full-screen game, scorecard across the top, power meter bottom */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
+#c,#hc{position:fixed;inset:0;width:100vw;height:100vh;display:block}#hc{pointer-events:none;z-index:2}
+#menu{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at center,#1a1448cc,#05061af0 75%);text-align:center;padding:20px}
+#menu h1{margin:0;font:900 clamp(60px,12vw,140px)/.9 Rubik,system-ui;color:#2af0ff;text-shadow:0 0 30px #2af0ffaa,0 6px 0 #0a2a5a}
+#menu .sub{font-size:clamp(14px,2vw,20px);letter-spacing:5px;color:#ff4ab0}
+#pair{display:flex;gap:22px;align-items:center;background:#000a;border:2px solid #2af0ff55;border-radius:16px;padding:16px 22px;text-align:left}
+#qr{background:#fff;padding:10px;border-radius:8px;width:190px;height:190px}#qr svg{width:170px;height:170px;display:block}
+#pair .t{font-size:15px;letter-spacing:2px;color:#8af8ff;font-weight:700}#pair .code{font:900 62px Rubik,system-ui;letter-spacing:12px;color:#2af0ff;line-height:1.1}#pair .u{font-size:13px;opacity:.65;word-break:break-all;max-width:300px}
+#pair .s{font-size:16px;font-weight:700;margin-top:6px;color:#ffd38a}#pair .s.ok{color:#5aff9a}
+.btn{font:900 22px Rubik,system-ui;min-height:56px;min-width:220px;padding:0 20px;border-radius:12px;border:0;background:#2af0ff;color:#04142a;cursor:pointer}
+.btn.alt{background:#ffffff14;color:#fff;border:2px solid #ffffff55;min-width:160px;font-size:18px}
+#menu .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#menu .how{font-size:15px;line-height:1.5;opacity:.78;max-width:740px}#menu .hi{font-size:18px;color:#5aff9a;font-weight:700;min-height:1em}
+@media (max-height:640px){#qr{width:150px;height:150px}#qr svg{width:130px;height:130px}#pair .code{font-size:44px}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&display=swap" rel="stylesheet">
+</head><body>
+<canvas id="c"></canvas><canvas id="hc"></canvas>
+<div id="menu"><h1 id="title">STRIKE LANE</h1><div class="sub" id="sub">YOUR PHONE IS THE BALL</div><div class="hi" id="hi"></div>
+ <div id="pair"><div id="qr"></div><div><div class="t">SCAN WITH YOUR PHONE</div><div class="code" id="pcode">----</div><div class="u" id="purl"></div><div class="s" id="pst">Starting link...</div></div></div>
+ <div class="row"><button class="btn" id="bStart">BOWL</button><button class="btn alt" id="bFull">FULL SCREEN</button></div>
+ <div class="how">Hold your phone (strap on, grip tight!), point it at the screen and tap CENTER. Press and hold the screen, swing your arm back and forward like bowling, and let go to throw. Swing harder for speed, twist your wrist as you let go for hook. LEFT and RIGHT move where you stand. No phone? Move the mouse to aim, hold to power up, release to throw; Q and E add spin.</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c'),hc=$('hc'),hg=hc.getContext('2d'),menu=$('menu');
+const errBox=document.createElement('div');errBox.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:30;color:#ff6a5a;background:#000c;font:12px/1.4 monospace;padding:8px;white-space:pre-wrap;display:none;pointer-events:none';document.body.appendChild(errBox);
+const showErr=t=>{if(errBox.style.display==='block')return;errBox.style.display='block';errBox.textContent='ERROR: '+t};addEventListener('error',e=>showErr((e.message||'')+' @'+(e.lineno||'')));
+// ============================================================= phone pad link (Supabase broadcast; the phone page is gluebox.net/phone)
+// The phone reports raw orientation (alpha, beta, gamma), rotation rate, acceleration, touches and crank turns; all the math happens here.
+const PAD={o:null,so:0,m:0,rr:[0,0,0],acc:[0,0,0],last:0,linked:false,ok:false,ch:null,code:'',f:[0,1],cfg:{},onDown:null,onUp:null,onBtn:null,onLink:null,crank:0};
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+function padSend(ev,p){if(PAD.ok)try{PAD.ch.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
+function padBuzz(p){padSend('buzz',{p})}
+function padLive(){return performance.now()-PAD.last<1500}
+function padSet(cfg){PAD.cfg=Object.assign({},PAD.cfg,cfg)}
+function padTake(p){if(p.o)PAD.o=p.o;PAD.so=p.so||0;if(p.rr)PAD.rr=p.rr;if(p.acc)PAD.acc=p.acc;PAD.last=performance.now()}
+async function padInit(qrEl,codeEl,urlEl,statusFn){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';PAD.code=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');codeEl.textContent=PAD.code;
+  const url=location.origin+'/phone/?r='+PAD.code;urlEl.textContent=url.replace(/^https?:\/\//,'');
+  try{const q=qrcode(0,'M');q.addData(url);q.make();qrEl.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){qrEl.textContent='type the code'}
+  try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+    PAD.ch=sb.channel('pad-'+PAD.code,{config:{broadcast:{self:false}}});
+    PAD.ch.on('broadcast',{event:'p'},({payload})=>{padTake(payload);PAD.m=payload.m;PAD.crank+=payload.cr||0;if(!PAD.linked){PAD.linked=true;statusFn('PHONE CONNECTED',true);PAD.onLink&&PAD.onLink()}});
+    PAD.ch.on('broadcast',{event:'d'},({payload})=>{padTake(payload);PAD.m=1;PAD.onDown&&PAD.onDown(payload)});
+    PAD.ch.on('broadcast',{event:'u'},({payload})=>{padTake(payload);PAD.m=0;PAD.onUp&&PAD.onUp(payload)});
+    PAD.ch.on('broadcast',{event:'b'},({payload})=>{padTake(payload);PAD.onBtn&&PAD.onBtn(payload.id,payload)});
+    PAD.ch.subscribe(s=>{if(s==='SUBSCRIBED'){PAD.ok=true;statusFn('Waiting for your phone...')}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){PAD.ok=false;statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}});
+    setInterval(()=>padSend('ack',{cfg:PAD.cfg}),500)}catch(e){statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}}
+// the phone's axes in the earth frame (x east, y north, z up): R = Rz(alpha) Rx(beta) Ry(gamma)
+function padAxes(){if(!PAD.o)return null;const D=Math.PI/180,[a,b,g]=PAD.o.map(v=>v*D);const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  const X=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg],Y=[-sa*cb,ca*cb,sb],Z=[ca*sg+sa*sb*cg,sa*sg-ca*sb*cg,cb*cg];const k=((PAD.so%360)+360)%360,neg=v=>v.map(x=>-x);
+  // U = the top of the screen as you see it, Rt = its right edge, Z = out of the screen toward your face
+  const U=k===90?X:k===270?neg(X):k===180?neg(Y):Y,Rt=k===90?neg(Y):k===270?Y:k===180?neg(X):X;return{U,Rt,Z,B:neg(Z)}}
+// remember which way the PC screen is: the horizontal direction of one phone axis right now
+function padCal(axis){const ax=padAxes();if(!ax)return false;const v=ax[axis];const l=Math.hypot(v[0],v[1]);if(l<.2)return false;PAD.f=[v[0]/l,v[1]/l];return true}
+// an earth-frame vector as a scene vector: -z is toward the PC screen, +y is up
+function padScene(v,out){const f=PAD.f,r=[f[1],-f[0]];return out.set(v[0]*r[0]+v[1]*r[1],v[2],-(v[0]*f[0]+v[1]*f[1]))}
+
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#05061a');scene.fog=new THREE.Fog('#05061a',20,46);
+const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.03,120);
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rr=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+function cnvT(w,h,fn,rep){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1])}return t}
+const glowT=cnvT(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
+// ============================================================= the alley (units: meters, foul line at z=0, head pin at z=-18.29)
+const LW=1.05,HEADZ=-18.29,BR=.109,PR=.061;
+scene.add(new THREE.HemisphereLight('#a8b0ff','#201830',.5));
+{const k=new THREE.DirectionalLight('#fff4e8',.9);k.position.set(1,8,-6);k.castShadow=true;k.shadow.mapSize.set(2048,2048);Object.assign(k.shadow.camera,{left:-3,right:3,top:12,bottom:-14,near:1,far:30});k.target.position.set(0,0,-10);scene.add(k,k.target)}
+const laneT=cnvT(256,2048,(g,w,h)=>{for(let i=0;i<39;i++){const x=i*w/39;g.fillStyle=`hsl(${34+rr(-3,3)},${48+rr(-6,6)}%,${70+rr(-6,6)}%)`;g.fillRect(x,0,w/39+1,h);for(let k=0;k<40;k++){g.fillStyle='rgba(120,70,20,.08)';g.fillRect(x+rr(0,w/39),rr(0,h),1,rr(20,120))}g.fillStyle='rgba(60,30,10,.25)';g.fillRect(x,0,1,h)}
+  // arrows at about 4.6 m and dots at 2.1 m
+  const zToY=z=>h-(-z/19.2)*h;g.fillStyle='#3a1a08';for(let i=0;i<7;i++){const x=w/2+(i-3)*w/39*5,y=zToY(-4.6)-Math.abs(i-3)*14;g.beginPath();g.moveTo(x,y-26);g.lineTo(x-6,y);g.lineTo(x+6,y);g.fill()}for(let i=0;i<10;i++){g.beginPath();g.arc(w/2+(i-4.5)*w/39*3.6,zToY(-2.1),3,0,7);g.fill()}});
+const lanes=[];
+function lane(cx,main){const g=new THREE.Group();g.position.x=cx;scene.add(g);
+  const l=new THREE.Mesh(new THREE.PlaneGeometry(LW,19.2),new THREE.MeshStandardMaterial({map:laneT,roughness:.12,metalness:.1}));l.rotation.x=-Math.PI/2;l.position.z=-9.6;l.receiveShadow=true;g.add(l);
+  for(const s of[-1,1]){const gut=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,19.2,12,1,true,-Math.PI/2,Math.PI),M('#3a3a44',{metalness:.7,roughness:.3,side:THREE.DoubleSide}));gut.rotation.x=Math.PI/2;gut.rotation.y=0;gut.position.set(s*(LW/2+.12),.0,-9.6);g.add(gut);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(.08,.06,19.2),M('#1a1a2a'));cap.position.set(s*(LW/2+.28),.02,-9.6);g.add(cap)}
+  const app=new THREE.Mesh(new THREE.PlaneGeometry(LW+.6,4.5),new THREE.MeshStandardMaterial({map:laneT,color:'#c8b088',roughness:.3}));app.rotation.x=-Math.PI/2;app.position.z=2.25;g.add(app);
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(LW+.5,.02),new THREE.MeshBasicMaterial({color:'#e81a1a'}));fl.rotation.x=-Math.PI/2;fl.position.set(0,.002,0);g.add(fl);
+  const deck=new THREE.Mesh(new THREE.PlaneGeometry(LW+.5,1.4),M('#d8c8a0',{roughness:.2}));deck.rotation.x=-Math.PI/2;deck.position.set(0,.001,HEADZ-.55);g.add(deck);
+  const pit=new THREE.Mesh(new THREE.BoxGeometry(LW+.8,.6,1.2),M('#08080c'));pit.position.set(0,-.29,HEADZ-1.85);g.add(pit);
+  // masking unit above the pins with neon
+  const mt=cnvT(512,128,(c,W,H)=>{c.fillStyle='#0a0c24';c.fillRect(0,0,W,H);c.strokeStyle=main?'#2af0ff':'#ff4ab0';c.lineWidth=6;c.shadowColor=c.strokeStyle;c.shadowBlur=18;c.strokeRect(14,14,W-28,H-28);c.fillStyle=c.strokeStyle;c.font='900 58px Rubik,Arial';c.textAlign='center';c.fillText(main?'STRIKE LANE':'LANE '+(Math.round(cx/2.2)+7),W/2,86)});
+  const mk=new THREE.Mesh(new THREE.PlaneGeometry(2.1,.55),new THREE.MeshBasicMaterial({map:mt}));mk.position.set(0,1.05,HEADZ-.9);g.add(mk);const back=new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.6),M('#0a0a14'));back.position.set(0,.45,HEADZ-2.4);g.add(back);
+  const pl=new THREE.PointLight(main?'#bff8ff':'#ffd0e8',.9,4,2);pl.position.set(0,.85,HEADZ-.2);g.add(pl);
+  // ball return between lanes
+  const br=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,1.2),M('#2a2a5a',{metalness:.4}));br.position.set(LW/2+.95,.25,3.2);g.add(br);lanes.push(g);return g}
+lane(0,true);for(const cx of[-2.2,2.2,-4.4,4.4])lane(cx,false);
+// floor carpet, walls, ceiling neon strips, a scoreboard screen
+{const ct=cnvT(256,256,(g,w,h)=>{g.fillStyle='#120a2a';g.fillRect(0,0,w,h);const cols=['#2af0ff','#ff4ab0','#ffd040','#7a5aff'];for(let i=0;i<70;i++){g.strokeStyle=cols[i%4];g.lineWidth=3;g.beginPath();const x=rr(0,w),y=rr(0,h);if(i%3)g.arc(x,y,rr(6,14),0,7);else{g.moveTo(x,y);g.lineTo(x+rr(-20,20),y+rr(-20,20))}g.stroke()}},[10,6]);
+ const f=new THREE.Mesh(new THREE.PlaneGeometry(14,8),M('#ffffff',{map:ct,roughness:.95}));f.rotation.x=-Math.PI/2;f.position.set(0,-.01,5);f.receiveShadow=true;scene.add(f);
+ for(let z=1;z>-22;z-=3.4)for(const x of[-3.3,-1.1,1.1,3.3]){const s=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,2.4),new THREE.MeshBasicMaterial({color:(Math.abs(x)<2)?'#2af0ff':'#ff4ab0'}));s.position.set(x,3.4,z);scene.add(s)}
+ const ceil=new THREE.Mesh(new THREE.PlaneGeometry(14,30),M('#0a0a18'));ceil.rotation.x=Math.PI/2;ceil.position.set(0,3.5,-8);scene.add(ceil);for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.PlaneGeometry(30,3.5),M('#14102a'));w.position.set(s*6.2,1.75,-8);w.rotation.y=-s*Math.PI/2;scene.add(w)}}
+// ============================================================= pins and the ball
+const pinProfile=[[0,0],[.026,0],[.034,.02],[.05,.07],[.06,.12],[.058,.16],[.046,.2],[.024,.255],[.021,.28],[.027,.31],[.032,.34],[.028,.365],[.015,.38],[0,.381]].map(([x,y])=>new THREE.Vector2(x,y));
+const pinGeo=new THREE.LatheGeometry(pinProfile,20);const pinTex=cnvT(64,256,(g,w,h)=>{g.fillStyle='#f8f6f0';g.fillRect(0,0,w,h);g.fillStyle='#d81a2a';g.fillRect(0,h*.22,w,9);g.fillRect(0,h*.28,w,9)});pinTex.wrapS=THREE.RepeatWrapping;
+const pinMat=new THREE.MeshStandardMaterial({map:pinTex,roughness:.25});
+const PINS=[];const SLOTS=[];for(let k=0;k<4;k++)for(let i=0;i<=k;i++)SLOTS.push([(i-k/2)*.3048,HEADZ-k*.2638]);
+for(let i=0;i<10;i++){const m=new THREE.Mesh(pinGeo,pinMat);m.castShadow=true;scene.add(m);PINS.push({m,i,x:0,z:0,vx:0,vz:0,tilt:0,ta:0,tv:0,down:false,gone:false,wob:0})}
+// decorative pins on the side lanes
+for(const cx of[-2.2,2.2,-4.4,4.4])for(const [x,z] of SLOTS){const m=new THREE.Mesh(pinGeo,pinMat);m.position.set(cx+x,0,z);scene.add(m)}
+const ballTex=cnvT(512,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#1a2aa8');gr.addColorStop(.5,'#7a1ab8');gr.addColorStop(1,'#1a6ad8');g.fillStyle=gr;g.fillRect(0,0,w,h);for(let i=0;i<60;i++){g.strokeStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,30'},${rr(.1,.3)})`;g.lineWidth=rr(2,8);g.beginPath();g.moveTo(rr(0,w),rr(0,h));g.bezierCurveTo(rr(0,w),rr(0,h),rr(0,w),rr(0,h),rr(0,w),rr(0,h));g.stroke()}
+  g.fillStyle='#05050a';for(const [x,y,r] of[[w*.25,h*.4,10],[w*.25+22,h*.4-14,9],[w*.25+22,h*.4+16,9]]){g.beginPath();g.arc(x,y,r,0,7);g.fill()}});
+const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,32,20),new THREE.MeshStandardMaterial({map:ballTex,roughness:.12,metalness:.25}));ball.castShadow=true;scene.add(ball);
+const aimLine=new THREE.Mesh(new THREE.PlaneGeometry(.03,6),new THREE.MeshBasicMaterial({color:'#2af0ff',transparent:true,opacity:.5,depthWrite:false}));aimLine.rotation.x=-Math.PI/2;scene.add(aimLine);
+// ============================================================= sounds
+let AC=null,master=null,noiseB=null,roll=null;
+function audioInit(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.55;master.connect(AC.destination);noiseB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const s=AC.createBufferSource();s.buffer=noiseB;s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=180;const g=AC.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(master);s.start();roll={g,f}}catch(e){AC=null}}
+function tone(t,d,f0,f1,v,type='sine'){if(!AC)return;const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d);const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02)}
+function noise(t,d,f,q,v,type='bandpass'){if(!AC)return;const s=AC.createBufferSource();s.buffer=noiseB;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(master);s.start(t);s.stop(t+d+.02)}
+let clackCool=0;const SFX={clack(v){if(!AC||clackCool>0)return;clackCool=.02;const t=AC.currentTime;noise(t,.08+v*.05,1800+rr(-400,600),3,Math.min(.35,.08+v*.1));tone(t,.06,900+rr(-200,200),500,.06*v,'triangle')},
+  thud(){if(!AC)return;tone(AC.currentTime,.25,90,50,.3)},cheer(){if(!AC)return;const t=AC.currentTime;[523,659,784,1046,1318].forEach((f,i)=>tone(t+i*.08,.35,f,f,.1,'square'));noise(t,1.2,1200,.5,.12)},aw(){if(!AC)return;tone(AC.currentTime,.6,330,180,.1,'triangle')}};
+// ============================================================= game state and scoring
+let state='menu',phase='aim',perf=0,frameNo=0,rollNo=0,rolls=[],standX=0,aimA=0,spin=0,power=0,charging=false,settleT=0,camZ=0,resultTxt='',resultT=0,hi=0,firstDown=0;try{hi=+localStorage.getItem('strikelane-hi')||0}catch(e){}
+const B={x:0,z:.5,vx:0,vz:0,s:0,rolling:false,gutter:false,y:BR};
+function resetPins(all){for(const p of PINS){if(all||!p.gone&&!p.down){const s=SLOTS[p.i];if(all){p.down=false;p.gone=false}p.x=s[0];p.z=s[1];p.vx=p.vz=0;p.tilt=0;p.tv=0;p.wob=0;p.m.visible=!p.gone}}}
+function scoreFrames(){const f=[];let i=0;for(let fr=0;fr<10;fr++){if(rolls[i]==null)break;if(fr<9){if(rolls[i]===10){if(rolls[i+2]==null){f.push(null);break}f.push(10+rolls[i+1]+rolls[i+2]);i+=1}else{if(rolls[i+1]==null){f.push(null);break}if(rolls[i]+rolls[i+1]===10){if(rolls[i+2]==null){f.push(null);break}f.push(10+rolls[i+2])}else f.push(rolls[i]+rolls[i+1]);i+=2}}
+  else{const a=rolls[i],b=rolls[i+1],c=rolls[i+2];if(b==null||(a+b>=10&&c==null)){f.push(null);break}f.push(a+b+(a+b>=10?c:0))}}let run=0;return f.map(v=>v==null?null:(run+=v))}
+function frameMarks(){const out=[];let i=0;for(let fr=0;fr<10;fr++){const m=[];if(fr<9){const a=rolls[i];if(a==null){out.push(m);continue}if(a===10){m.push('X');i++}else{m.push(a?String(a):'-');const b=rolls[i+1];if(b!=null)m.push(a+b===10?'/':b?String(b):'-');i+=2}}
+  else{const a=rolls[i],b=rolls[i+1],c=rolls[i+2],n=v=>v===10?'X':v?String(v):'-';if(a!=null)m.push(n(a));if(b!=null)m.push(a===10?n(b):a+b===10?'/':n(b));if(c!=null)m.push(a===10&&b!==10?(b+c===10?'/':n(c)):n(c))}out.push(m)}return out}
+// ============================================================= controls
+const mouse={x:0,y:0};addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=1-e.clientY/innerHeight*2});
+addEventListener('pointerdown',e=>{if(state!=='play'||e.target.closest('button')||padLive())return;if(phase==='aim'){charging=true;power=0}});
+addEventListener('pointerup',()=>{if(state!=='play'||padLive())return;if(charging&&phase==='aim'){charging=false;throwBall(4+power*7,aimA,spin)}});
+addEventListener('keydown',e=>{if(e.code==='KeyQ')spin=clamp(spin-.25,-1,1);if(e.code==='KeyE')spin=clamp(spin+.25,-1,1);if(e.code==='ArrowLeft')standX=clamp(standX-.08,-.4,.4);if(e.code==='ArrowRight')standX=clamp(standX+.08,-.4,.4);if(e.code==='Escape')toMenu()});
+PAD.cfg={big:'HOLD + SWING',hint:'Hold the screen, swing your arm like bowling, let go to throw. Twist as you let go to hook. Use a strap or grip tight!',btns:[{id:'cal',label:'CENTER'},{id:'L',label:'LEFT'},{id:'R',label:'RIGHT'},{id:'start',label:'START'}],acc:'#2af0ff'};
+PAD.onLink=()=>{padCal('U');$('pst').textContent='PHONE CONNECTED · tap START on the phone';$('pst').className='s ok'};
+PAD.onBtn=id=>{if(id==='cal'){padCal('U');padBuzz(40)}if(id==='L')standX=clamp(standX-.08,-.4,.4);if(id==='R')standX=clamp(standX+.08,-.4,.4);if(id==='start'&&state!=='play')startGame()};
+PAD.onDown=()=>{if(state==='play'&&phase==='aim'){charging=true;padBuzz(15)}};
+PAD.onUp=p=>{if(state!=='play'||phase!=='aim'||!charging)return;charging=false;
+  // speed from how fast the arm was swinging (peak spin of the phone), aim from where it points, hook from the wrist twist
+  const peak=p.pr||0;const sp=clamp(2.5+peak/70,3,12);const ax=padAxes();let a=0;if(ax){const d=padScene(ax.U,V());a=Math.atan2(d.x,-d.z)}const tw=(p.rr&&p.rr[2])||0;throwBall(sp,clamp(a*.25,-.06,.06),clamp(-tw/500,-1,1))};
+padInit($('qr'),$('pcode'),$('purl'),(t,ok)=>{$('pst').textContent=t;$('pst').className='s'+(ok?' ok':'')});
+function startGame(){audioInit();state='play';menu.style.display='none';frameNo=0;rollNo=0;rolls=[];resetPins(true);newRoll();say('FRAME 1','',1.5)}
+function toMenu(){state='menu';menu.style.display='flex';$('hi').textContent=hi?'HIGH SCORE '+hi:''}
+$('bStart').addEventListener('click',startGame);$('bFull').addEventListener('click',()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}});
+toMenu();
+let msgTxt='',msgT=0;function say(t,s,d){msgTxt=t;msgT=d}
+function newRoll(){phase='aim';B.x=standX;B.z=.6;B.vx=B.vz=0;B.rolling=false;B.gutter=false;B.y=BR;ball.visible=true;firstDown=PINS.filter(p=>p.down||p.gone).length}
+function throwBall(speed,ang,sp){B.vz=-speed*Math.cos(ang);B.vx=speed*Math.sin(ang);B.s=sp;B.rolling=true;B.x=standX;B.z=-.2;phase='roll';settleT=0;SFX.thud();padBuzz(40);msg2=`${Math.round(speed*2.237)} mph`+(Math.abs(sp)>.15?` · ${sp<0?'hook left':'hook right'}`:'');msg2T=2}
+let msg2='',msg2T=0;
+// ============================================================= physics (fixed steps)
+function physics(h){if(B.rolling){if(!B.gutter){if(B.z<-6&&B.z>HEADZ)B.vx+=B.s*.55*h;if(Math.abs(B.x)>LW/2-BR*.3){B.gutter=true;B.x=Math.sign(B.x)*(LW/2+.12);B.vx=0;SFX.thud()}}
+    B.x+=B.vx*h;B.z+=B.vz*h;B.vz*=1-h*.03;if(B.gutter)B.y=BR-.09;
+    if(!B.gutter)for(const p of PINS){if(p.gone)continue;const dx=p.x-B.x,dz=p.z-B.z,d=Math.hypot(dx,dz);if(d<BR+PR&&d>1e-4){const nx=dx/d,nz=dz/d;const rel=(B.vx-p.vx)*nx+(B.vz-p.vz)*nz;if(rel>0){const mb=7,mp=1.5,j=2*rel/(1/mb+1/mp)*.92;B.vx-=j/mb*nx;B.vz-=j/mb*nz;p.vx+=j/mp*nx+rr(-.4,.4);p.vz+=j/mp*nz+rr(-.3,.3);knock(p,rel)}const ov=BR+PR-d;p.x+=nx*ov;p.z+=nz*ov}}
+    if(B.z<HEADZ-1.6){B.rolling=false;ball.visible=false}}
+  for(const p of PINS){if(p.gone)continue;p.x+=p.vx*h;p.z+=p.vz*h;const f=p.down?2.4:4;const sp=Math.hypot(p.vx,p.vz);if(sp>0){const k=Math.max(0,sp-f*h)/sp;p.vx*=k;p.vz*=k}
+    if(Math.abs(p.x)>LW/2+.15||p.z<HEADZ-1.3||p.z>HEADZ+1.4){p.gone=true;p.down=true;p.m.visible=false}}
+  // pins hitting pins
+  for(let a=0;a<10;a++)for(let b=a+1;b<10;b++){const P=PINS[a],Q=PINS[b];if(P.gone||Q.gone)continue;const rA=P.down?.09:PR,rB=Q.down?.09:PR;const dx=Q.x-P.x,dz=Q.z-P.z,d=Math.hypot(dx,dz);if(d<rA+rB&&d>1e-4){const nx=dx/d,nz=dz/d;const rel=(P.vx-Q.vx)*nx+(P.vz-Q.vz)*nz;
+    if(rel>0){const j=rel*.9;P.vx-=j*nx;P.vz-=j*nz;Q.vx+=j*nx+rr(-.2,.2);Q.vz+=j*nz+rr(-.2,.2);if(rel>.25){knock(P,rel*.7);knock(Q,rel)}else{P.wob=Q.wob=.4}SFX.clack(rel)}const ov=(rA+rB-d)/2;P.x-=nx*ov;P.z-=nz*ov;Q.x+=nx*ov;Q.z+=nz*ov}}}
+function knock(p,v){if(!p.down){p.down=true;p.ta=Math.atan2(p.vx,p.vz)+rr(-.4,.4);p.tv=rr(5,9);SFX.clack(v);padBuzz(Math.min(120,20+v*15))}}
+// ============================================================= update
+const _a=V(),_b=V();
+function step(dt){perf+=dt;clackCool=Math.max(0,clackCool-dt);
+  if(state==='play'){if(phase==='aim'){if(!padLive()){aimA=clamp(mouse.x*.06,-.06,.06);if(charging)power=Math.min(1,power+dt*.8)}else{const ax=padAxes();if(ax){const d=padScene(ax.U,_a);aimA=clamp(Math.atan2(d.x,-d.z)*.25,-.06,.06)}}B.x=standX}
+    const N=8;for(let i=0;i<N;i++)physics(dt/N);
+    if(phase==='roll'&&!B.rolling){settleT+=dt;if(settleT>2.4)endRoll()}
+    if(phase==='roll'&&B.rolling&&B.z<HEADZ+.4&&!B.hitSaid){B.hitSaid=true}}
+  // pins: tip over toward where they were hit, wobble if nudged
+  for(const p of PINS){if(p.gone)continue;if(p.down)p.tilt=Math.min(Math.PI/2,p.tilt+p.tv*dt);p.wob=Math.max(0,p.wob-dt);const wb=p.down?0:Math.sin(perf*30)*p.wob*.12;
+    p.m.position.set(p.x,p.tilt>1?.06*Math.sin(p.tilt):0,p.z);p.m.rotation.set(0,0,0);p.m.rotateOnWorldAxis(V(Math.cos(p.ta),0,-Math.sin(p.ta)),p.tilt+wb)}
+  ball.position.set(B.x,B.y,B.z);if(B.rolling){const sp=Math.hypot(B.vx,B.vz);ball.rotation.x-=sp/BR*dt;ball.rotation.z+=B.s*dt*3}
+  if(roll&&AC)roll.g.gain.setTargetAtTime(B.rolling?Math.min(.25,Math.hypot(B.vx,B.vz)*.025):0,AC.currentTime,.05);
+  aimLine.visible=state==='play'&&phase==='aim';aimLine.position.set(standX+Math.sin(aimA)*3.2,.004,-3);aimLine.rotation.z=-aimA;
+  // camera: behind you, then chasing the ball, then watching the pins
+  const target=phase==='aim'?_a.set(standX*.6,1.0,2.6):B.rolling?_a.set(B.x*.5,.75+Math.max(0,(B.z+12)*.02),Math.max(B.z+2.4,HEADZ+3.6)):_a.set(0,1.1,HEADZ+3.2);cam.position.lerp(target,Math.min(1,dt*(phase==='aim'?3:5)));
+  const look=phase==='aim'?_b.set(standX*.3,.3,-10):_b.set(B.rolling?B.x*.3:0,.15,B.rolling?Math.max(B.z-5,HEADZ-.6):HEADZ-.4);camLook.lerp(look,Math.min(1,dt*5));cam.lookAt(camLook);
+  msgT=Math.max(0,msgT-dt);msg2T=Math.max(0,msg2T-dt);resultT=Math.max(0,resultT-dt);if(noRender)return;R.render(scene,cam);drawHud()}
+const camLook=V(0,.2,-8);cam.position.set(0,1.35,2.4);
+function endRoll(){const downNow=PINS.filter(p=>p.down||p.gone).length;const knocked=downNow-firstDown;rolls.push(knocked);const tenth=frameNo===9;
+  let frameOver=false,clear=false;
+  if(!tenth){if(rollNo===0&&knocked===10){resultTxt='STRIKE!';SFX.cheer();padBuzz([100,50,100,50,300]);frameOver=true}else if(rollNo===1){if(downNow===10){resultTxt='SPARE!';SFX.cheer();padBuzz([80,40,200])}else{resultTxt=knocked?knocked+' MORE':'MISSED';if(!knocked)SFX.aw()}frameOver=true}else{resultTxt=knocked===0?(B.gutter?'GUTTER BALL':'MISSED'):knocked+' PINS';if(B.gutter)SFX.aw()}}
+  else{const r=rolls.slice(rolls.length-rollNo-1);if(knocked===10&&firstDown===0){resultTxt='STRIKE!';SFX.cheer();clear=true}else if(downNow===10){resultTxt='SPARE!';SFX.cheer();clear=true}else resultTxt=knocked+' PINS';
+    const a=r[0],b=r[1];if(rollNo===1&&a+b<10)frameOver=true;if(rollNo===2)frameOver=true}
+  resultT=2;
+  if(frameOver){frameNo++;rollNo=0;if(frameNo>=10){finish();return}resetPins(true);say('FRAME '+(frameNo+1),'',1.3)}
+  else{rollNo++;if(clear)resetPins(true);else{for(const p of PINS)if(p.down&&!p.gone){p.gone=true;p.m.visible=false}resetPins(false)}}
+  newRoll()}
+function finish(){const tot=scoreFrames().pop()||0;if(tot>hi){hi=tot;try{localStorage.setItem('strikelane-hi',tot)}catch(e){}}state='menu';menu.style.display='flex';$('title').textContent='FINAL '+tot;$('sub').textContent=tot>=200?'BOWLING LEGEND':tot>=150?'NICE GAME':tot>=100?'NOT BAD AT ALL':'KEEP SWINGING';$('hi').textContent='HIGH SCORE '+hi;$('bStart').textContent='BOWL AGAIN'}
+function sizeAll(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();const dpr=Math.min(devicePixelRatio,2);hc.width=innerWidth*dpr;hc.height=innerHeight*dpr;hg.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',sizeAll);sizeAll();
+function txt(t,x,y,size,col,al='center'){hg.font=`900 ${size}px Rubik,system-ui`;hg.textAlign=al;hg.lineWidth=Math.max(3,size/7);hg.strokeStyle='rgba(0,0,0,.7)';hg.strokeText(t,x,y);hg.fillStyle=col;hg.fillText(t,x,y)}
+function drawHud(){const W=innerWidth,H=innerHeight;hg.clearRect(0,0,W,H);if(state!=='play')return;
+  // scorecard
+  const cw=Math.min(66,(W-40)/10.6),x0=W/2-cw*10.6/2,y0=12;const marks=frameMarks(),tots=scoreFrames();for(let f=0;f<10;f++){const w=f===9?cw*1.6:cw,x=x0+f*cw;hg.fillStyle=f===frameNo?'rgba(42,240,255,.25)':'rgba(5,6,26,.8)';hg.fillRect(x,y0,w,cw*.9);hg.strokeStyle='#2af0ff';hg.lineWidth=1.5;hg.strokeRect(x,y0,w,cw*.9);
+    hg.font=`700 ${cw*.22}px Rubik`;hg.fillStyle='#8af8ff';hg.textAlign='left';hg.fillText(f+1,x+3,y0+cw*.22);const m=marks[f]||[];m.forEach((s,k)=>{hg.font=`900 ${cw*.26}px Rubik`;hg.textAlign='center';hg.fillStyle=s==='X'?'#ff4ab0':s==='/'?'#ffd040':'#fff';hg.fillText(s,x+w-(m.length-k-.5)*(cw*.3)-2,y0+cw*.3)});
+    if(tots[f]!=null){hg.font=`900 ${cw*.32}px Rubik`;hg.textAlign='center';hg.fillStyle='#fff';hg.fillText(tots[f],x+w/2,y0+cw*.78)}}
+  if(phase==='aim'){txt(padLive()?(charging?'SWING AND LET GO!':'HOLD THE SCREEN, THEN SWING'):(charging?'RELEASE TO THROW':'MOVE TO AIM · HOLD TO POWER UP'),W/2,H-44,26,'#fff');
+    if(!padLive()){hg.fillStyle='#000a';hg.fillRect(W/2-160,H-100,320,18);hg.fillStyle='#ff4ab0';hg.fillRect(W/2-160,H-100,320*power,18);if(spin)txt('SPIN '+(spin<0?'LEFT':'RIGHT')+' '+Math.round(Math.abs(spin)*100)+'%',W/2,H-110,16,'#8af8ff')}
+    txt('FRAME '+(frameNo+1)+' · BALL '+(rollNo+1),24,H-24,18,'#8af8ff','left')}
+  if(resultT>0){hg.globalAlpha=Math.min(1,resultT*1.5);txt(resultTxt,W/2,H*.4,resultTxt.includes('STRIKE')?90:56,resultTxt.includes('STRIKE')?'#ff4ab0':resultTxt.includes('SPARE')?'#ffd040':'#fff');hg.globalAlpha=1}
+  if(msg2T>0&&phase==='roll')txt(msg2,W/2,H-40,22,'#8af8ff');if(msgT>0)txt(msgTxt,W/2,H*.3,40,'#2af0ff');
+  if(PAD.linked&&!padLive())txt('PHONE SIGNAL LOST',W-20,H-24,16,'#ff7a5a','right')}
+let last=performance.now(),noRender=false;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;try{step(dt)}catch(err){showErr(String(err&&err.stack||err).slice(0,600))}}
+resetPins(true);newRoll();requestAnimationFrame(frame);
+window.__T={sim(s){noRender=true;for(let i=0;i<s*60;i++)step(1/60);noRender=false},start:startGame,throwBall,st:()=>({state,phase,frameNo,rollNo,rolls:rolls.join(','),tot:scoreFrames(),down:PINS.filter(p=>p.down||p.gone).length})};
+}
+</script></body></html>

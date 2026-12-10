@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Blade Storm</title>
+<meta name="claude:search" content="Blade Storm: your phone is a glowing katana. Scan the QR code, hold the phone like a sword handle and swing it to slice fruit flying at you on the beat in a neon night dojo. Avoid the bombs, build combos, chase the high score. Mouse works too.">
+<style>
+/* VOICE: neon night festival, sharp and fast
+   IDEA: a katana dojo under lanterns, fruit flying on the beat
+   PICTURE: a pink glowing blade mid-swing through a split watermelon
+   COLOUR and TYPE: midnight #0c0a18, blade pink #ff5ac8, lantern red #e8321a, moon cream #fff2d8; Rubik
+   LAYOUT: full-screen game, score top-left, health bar top-center, combo near the blade */
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Rubik,system-ui,sans-serif;color:#fff}
+#c,#hc{position:fixed;inset:0;width:100vw;height:100vh;display:block}#hc{pointer-events:none;z-index:2}
+body.playing{cursor:none}
+#menu{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at center,#2a1438cc,#06040cf2 75%);text-align:center;padding:20px}
+#menu h1{margin:0;font:900 clamp(60px,12vw,140px)/.9 Rubik,system-ui;color:#ff5ac8;text-shadow:0 0 30px #ff5ac8aa,0 6px 0 #4a0a3a;letter-spacing:2px}
+#menu .sub{font-size:clamp(14px,2vw,20px);letter-spacing:5px;color:#fff2d8;opacity:.85}
+#pair{display:flex;gap:22px;align-items:center;background:#000a;border:2px solid #ff5ac855;border-radius:16px;padding:16px 22px;text-align:left}
+#qr{background:#fff;padding:10px;border-radius:8px;width:190px;height:190px}#qr svg{width:170px;height:170px;display:block}
+#pair .t{font-size:15px;letter-spacing:2px;color:#ff9ad8;font-weight:700}#pair .code{font:900 62px Rubik,system-ui;letter-spacing:12px;color:#ff5ac8;line-height:1.1}#pair .u{font-size:13px;opacity:.65;word-break:break-all;max-width:300px}
+#pair .s{font-size:16px;font-weight:700;margin-top:6px;color:#ffd38a}#pair .s.ok{color:#5aff9a}
+.btn{font:900 22px Rubik,system-ui;min-height:56px;min-width:220px;padding:0 20px;border-radius:12px;border:0;background:#ff5ac8;color:#1a0414;cursor:pointer}
+.btn.alt{background:#ffffff14;color:#fff;border:2px solid #ffffff55;min-width:160px;font-size:18px}
+#menu .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#menu .how{font-size:15px;line-height:1.5;opacity:.75;max-width:720px}#menu .hi{font-size:18px;color:#5aff9a;font-weight:700;min-height:1em}
+@media (max-height:640px){#qr{width:150px;height:150px}#qr svg{width:130px;height:130px}#pair .code{font-size:44px}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&display=swap" rel="stylesheet">
+</head><body>
+<canvas id="c"></canvas><canvas id="hc"></canvas>
+<div id="menu"><h1 id="title">BLADE STORM</h1><div class="sub" id="sub">YOUR PHONE IS THE SWORD</div><div class="hi" id="hi"></div>
+ <div id="pair"><div id="qr"></div><div><div class="t">SCAN WITH YOUR PHONE</div><div class="code" id="pcode">----</div><div class="u" id="purl"></div><div class="s" id="pst">Starting link...</div></div></div>
+ <div class="row"><button class="btn" id="bStart">START</button><button class="btn alt" id="bFull">FULL SCREEN</button></div>
+ <div class="how">Hold the phone like a sword handle, screen facing you, pointing straight up, and tap CENTER on the phone. Swing to slice the fruit that flies at you on the beat. Don't touch the black bombs. No phone? Move the mouse to swing.</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c'),hc=$('hc'),hg=hc.getContext('2d'),menu=$('menu');
+const errBox=document.createElement('div');errBox.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:30;color:#ff6a5a;background:#000c;font:12px/1.4 monospace;padding:8px;white-space:pre-wrap;display:none;pointer-events:none';document.body.appendChild(errBox);
+const showErr=t=>{if(errBox.style.display==='block')return;errBox.style.display='block';errBox.textContent='ERROR: '+t};addEventListener('error',e=>showErr((e.message||'')+' @'+(e.lineno||'')));
+// ============================================================= phone pad link (Supabase broadcast; the phone page is gluebox.net/phone)
+// The phone reports raw orientation (alpha, beta, gamma), rotation rate, acceleration, touches and crank turns; all the math happens here.
+const PAD={o:null,so:0,m:0,rr:[0,0,0],acc:[0,0,0],last:0,linked:false,ok:false,ch:null,code:'',f:[0,1],cfg:{},onDown:null,onUp:null,onBtn:null,onLink:null,crank:0};
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+function padSend(ev,p){if(PAD.ok)try{PAD.ch.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
+function padBuzz(p){padSend('buzz',{p})}
+function padLive(){return performance.now()-PAD.last<1500}
+function padSet(cfg){PAD.cfg=Object.assign({},PAD.cfg,cfg)}
+function padTake(p){if(p.o)PAD.o=p.o;PAD.so=p.so||0;if(p.rr)PAD.rr=p.rr;if(p.acc)PAD.acc=p.acc;PAD.last=performance.now()}
+async function padInit(qrEl,codeEl,urlEl,statusFn){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';PAD.code=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');codeEl.textContent=PAD.code;
+  const url=location.origin+'/phone/?r='+PAD.code;urlEl.textContent=url.replace(/^https?:\/\//,'');
+  try{const q=qrcode(0,'M');q.addData(url);q.make();qrEl.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){qrEl.textContent='type the code'}
+  try{const {createClient}=await import(SB_LIB);const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:40},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+    PAD.ch=sb.channel('pad-'+PAD.code,{config:{broadcast:{self:false}}});
+    PAD.ch.on('broadcast',{event:'p'},({payload})=>{padTake(payload);PAD.m=payload.m;PAD.crank+=payload.cr||0;if(!PAD.linked){PAD.linked=true;statusFn('PHONE CONNECTED',true);PAD.onLink&&PAD.onLink()}});
+    PAD.ch.on('broadcast',{event:'d'},({payload})=>{padTake(payload);PAD.m=1;PAD.onDown&&PAD.onDown(payload)});
+    PAD.ch.on('broadcast',{event:'u'},({payload})=>{padTake(payload);PAD.m=0;PAD.onUp&&PAD.onUp(payload)});
+    PAD.ch.on('broadcast',{event:'b'},({payload})=>{padTake(payload);PAD.onBtn&&PAD.onBtn(payload.id,payload)});
+    PAD.ch.subscribe(s=>{if(s==='SUBSCRIBED'){PAD.ok=true;statusFn('Waiting for your phone...')}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){PAD.ok=false;statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}});
+    setInterval(()=>padSend('ack',{cfg:PAD.cfg}),500)}catch(e){statusFn('Link server unreachable. Open this from gluebox.net. Mouse still works.')}}
+// the phone's axes in the earth frame (x east, y north, z up): R = Rz(alpha) Rx(beta) Ry(gamma)
+function padAxes(){if(!PAD.o)return null;const D=Math.PI/180,[a,b,g]=PAD.o.map(v=>v*D);const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g);
+  const X=[ca*cg-sa*sb*sg,sa*cg+ca*sb*sg,-cb*sg],Y=[-sa*cb,ca*cb,sb],Z=[ca*sg+sa*sb*cg,sa*sg-ca*sb*cg,cb*cg];const k=((PAD.so%360)+360)%360,neg=v=>v.map(x=>-x);
+  // U = the top of the screen as you see it, Rt = its right edge, Z = out of the screen toward your face
+  const U=k===90?X:k===270?neg(X):k===180?neg(Y):Y,Rt=k===90?neg(Y):k===270?Y:k===180?neg(X):X;return{U,Rt,Z,B:neg(Z)}}
+// remember which way the PC screen is: the horizontal direction of one phone axis right now
+function padCal(axis){const ax=padAxes();if(!ax)return false;const v=ax[axis];const l=Math.hypot(v[0],v[1]);if(l<.2)return false;PAD.f=[v[0]/l,v[1]/l];return true}
+// an earth-frame vector as a scene vector: -z is toward the PC screen, +y is up
+function padScene(v,out){const f=PAD.f,r=[f[1],-f[0]];return out.set(v[0]*r[0]+v[1]*r[1],v[2],-(v[0]*f[0]+v[1]*f[1]))}
+
+const PHONE=matchMedia('(pointer:coarse)').matches;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.2;R.shadowMap.enabled=true;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0c0a18');scene.fog=new THREE.Fog('#0c0a18',14,60);
+const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.03,200);cam.position.set(0,1.62,0.25);cam.lookAt(0,1.35,-4);
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rr=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+function cnvT(w,h,fn,rep){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1])}return t}
+const glowT=cnvT(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
+// ============================================================= the dojo courtyard at night
+scene.add(new THREE.HemisphereLight('#6a5aa8','#1a1020',.55));const moonL=new THREE.DirectionalLight('#c8d0ff',.7);moonL.position.set(-6,10,-8);scene.add(moonL);
+{const ft=cnvT(512,512,(g,w,h)=>{g.fillStyle='#2a1a14';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=32){g.fillStyle=`rgb(${40+Math.random()*14|0},${26+Math.random()*10|0},${20+Math.random()*8|0})`;g.fillRect(0,y,w,30);for(let i=0;i<40;i++){g.fillStyle='rgba(0,0,0,.18)';g.fillRect(Math.random()*w,y+Math.random()*30,rr(20,90),1)}g.fillStyle='#120a08';g.fillRect(0,y+30,w,2)}},[6,10]);
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(30,60),new THREE.MeshStandardMaterial({map:ft,roughness:.35,metalness:.2}));fl.rotation.x=-Math.PI/2;fl.position.z=-20;fl.receiveShadow=true;scene.add(fl)}
+// glowing lane edges where the fruit comes from
+for(const sx of[-1.6,1.6]){const l=new THREE.Mesh(new THREE.PlaneGeometry(.06,40),new THREE.MeshBasicMaterial({color:'#ff5ac8'}));l.rotation.x=-Math.PI/2;l.position.set(sx,.01,-20);scene.add(l)}
+for(let z=-2;z>-40;z-=3){const l=new THREE.Mesh(new THREE.PlaneGeometry(3.2,.04),new THREE.MeshBasicMaterial({color:'#5a2a6a'}));l.rotation.x=-Math.PI/2;l.position.set(0,.011,z);scene.add(l)}
+// torii gate far away
+{const red=M('#c8281a',{roughness:.5}),blk=M('#151015');const g=new THREE.Group();g.position.set(0,0,-26);scene.add(g);for(const sx of[-4,4]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.35,.42,9,16),red);p.position.set(sx,4.5,0);g.add(p)}
+ const b1=new THREE.Mesh(new THREE.BoxGeometry(11.5,.6,.8),blk);b1.position.y=9.3;g.add(b1);const b2=new THREE.Mesh(new THREE.BoxGeometry(10,.45,.6),red);b2.position.y=7.6;g.add(b2);const b3=new THREE.Mesh(new THREE.BoxGeometry(12.5,.35,1),red);b3.position.y=9.75;g.add(b3)}
+// moon, mountains, stars
+{const mo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:'#fff2d8',fog:false}));mo.scale.set(18,18,1);mo.position.set(-14,22,-55);scene.add(mo);const d=new THREE.Mesh(new THREE.CircleGeometry(3,32),new THREE.MeshBasicMaterial({color:'#fff6e8',fog:false}));d.position.set(-14,22,-54.9);scene.add(d)
+ const sh=new THREE.Shape();sh.moveTo(-80,0);for(let x=-80;x<=80;x+=4)sh.lineTo(x,8+Math.sin(x*.11)*5+Math.sin(x*.29)*3+(Math.abs(x)<20?-4:0));sh.lineTo(80,0);const mt=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:'#1a1430',fog:false}));mt.position.set(0,0,-58);scene.add(mt);
+ const sp=[];for(let i=0;i<400;i++){const a=rr(-1.4,1.4),e=rr(.15,1.2);sp.push(Math.sin(a)*80,Math.sin(e)*80,-Math.cos(a)*80)}const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:'#fff',size:.25,fog:false})))}
+// paper lanterns on posts down both sides
+const lanterns=[];{const pap=new THREE.MeshStandardMaterial({color:'#ff4a2a',emissive:'#ff3a10',emissiveIntensity:1.1,roughness:.8});const wood=M('#2a1a12');
+ for(let z=-3;z>-26;z-=5.5)for(const sx of[-3.2,3.2]){bx(.12,3,.12,wood,sx,1.5,z);bx(.9,.08,.08,wood,sx-Math.sign(sx)*.4,3,z);const l=new THREE.Mesh(new THREE.SphereGeometry(.32,14,10),pap);l.scale.y=1.3;l.position.set(sx-Math.sign(sx)*.8,2.55,z);scene.add(l);lanterns.push(l)}
+ for(const z of[-4,-14]){const L=new THREE.PointLight('#ff6a3a',1.4,14,2);L.position.set(0,2.6,z);scene.add(L)}}
+function bx(w,h,d,m,x,y,z){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);scene.add(b);return b}
+// falling cherry blossom petals
+const PET=300,petP=new Float32Array(PET*3),petV=[];for(let i=0;i<PET;i++){petP.set([rr(-8,8),rr(0,9),rr(-30,2)],i*3);petV.push([rr(-.3,.3),rr(.3,.8),rr(0,6)])}
+const petG=new THREE.BufferGeometry();petG.setAttribute('position',new THREE.BufferAttribute(petP,3));const petT=cnvT(32,32,(g)=>{g.fillStyle='#ffb8d8';g.beginPath();g.ellipse(16,16,12,7,.5,0,7);g.fill()});
+scene.add(new THREE.Points(petG,new THREE.PointsMaterial({map:petT,size:.12,transparent:true,depthWrite:false,alphaTest:.1})));
+// ============================================================= the katana
+const sword=new THREE.Group();scene.add(sword);const BLEN=1.25;
+{const sh=new THREE.Shape();sh.moveTo(-.018,0);sh.lineTo(-.02,BLEN*.92);sh.quadraticCurveTo(-.02,BLEN,.022,BLEN);sh.lineTo(.02,0);sh.lineTo(-.018,0);
+ const bg=new THREE.ExtrudeGeometry(sh,{depth:.006,bevelEnabled:true,bevelThickness:.003,bevelSize:.002,bevelSegments:1});bg.translate(0,0,-.003);
+ const blade=new THREE.Mesh(bg,new THREE.MeshStandardMaterial({color:'#e8e8f0',metalness:.95,roughness:.12,emissive:'#ff5ac8',emissiveIntensity:.25}));blade.position.y=.06;sword.add(blade);
+ const edge=new THREE.Mesh(new THREE.PlaneGeometry(.012,BLEN*.95),new THREE.MeshBasicMaterial({color:'#ff8ae0',transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));edge.position.set(.024,.06+BLEN*.48,0);sword.add(edge);
+ const glow=new THREE.Mesh(new THREE.PlaneGeometry(.14,BLEN),new THREE.MeshBasicMaterial({map:glowT,color:'#ff5ac8',transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));glow.position.y=.06+BLEN/2;glow.scale.x=1.6;sword.add(glow);
+ const tsuba=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.012,20),M('#c8a040',{metalness:.9,roughness:.3}));tsuba.position.y=.05;sword.add(tsuba);
+ const hnd=new THREE.Mesh(new THREE.CylinderGeometry(.018,.02,.26,10),new THREE.MeshStandardMaterial({map:cnvT(16,64,(g,w,h)=>{g.fillStyle='#1a1018';g.fillRect(0,0,w,h);g.fillStyle='#4a2a5a';for(let y=0;y<h;y+=8){g.beginPath();g.moveTo(0,y);g.lineTo(w,y+4);g.lineTo(0,y+8);g.fill()}}),roughness:.9}));hnd.position.y=-.09;sword.add(hnd)}
+const swordL=new THREE.PointLight('#ff5ac8',.9,4,2);scene.add(swordL);
+// slash trail ribbon behind the blade
+const TRN=14,trail=[];const trG=new THREE.BufferGeometry();const trPos=new Float32Array(TRN*2*3),trA=new Float32Array(TRN*2);trG.setAttribute('position',new THREE.BufferAttribute(trPos,3));trG.setAttribute('alpha',new THREE.BufferAttribute(trA,1));
+{const idx=[];for(let i=0;i<TRN-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}trG.setIndex(idx)}
+const trM=new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color('#ff5ac8')}},vertexShader:'attribute float alpha;varying float va;void main(){va=alpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;varying float va;void main(){gl_FragColor=vec4(c*1.4,va*.55);}',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+const trMesh=new THREE.Mesh(trG,trM);trMesh.frustumCulled=false;scene.add(trMesh);
+// ============================================================= fruit, bombs, halves, juice
+const FRUIT=[{n:'melon',r:.17,skin:'#2a7a2a',stripe:'#1a4a1a',flesh:'#ff3a4a',pts:10},{n:'orange',r:.11,skin:'#ff8a1a',flesh:'#ffb04a',pts:10},{n:'apple',r:.1,skin:'#d81a2a',flesh:'#fff0c8',pts:10},{n:'lemon',r:.1,skin:'#ffe02a',flesh:'#fff6a0',pts:10,sy:1.25},{n:'coconut',r:.13,skin:'#5a3a22',flesh:'#fffaf0',pts:12},{n:'star',r:.13,skin:'#ffd040',flesh:'#fff8c0',pts:50,gold:1}];
+const skinTex={};for(const f of FRUIT)skinTex[f.n]=cnvT(128,64,(g,w,h)=>{g.fillStyle=f.skin;g.fillRect(0,0,w,h);if(f.stripe)for(let x=0;x<w;x+=16){g.fillStyle=f.stripe;g.beginPath();g.moveTo(x,0);for(let y=0;y<=h;y+=8)g.lineTo(x+Math.sin(y*.3)*3,y);g.lineTo(x+6,h);g.lineTo(x+6,0);g.fill()}for(let i=0;i<300;i++){g.fillStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,0'},.07)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}});
+const fleshTex={};for(const f of FRUIT)fleshTex[f.n]=cnvT(64,64,(g,w,h)=>{g.fillStyle=f.skin;g.beginPath();g.arc(32,32,32,0,7);g.fill();g.fillStyle=f.flesh;g.beginPath();g.arc(32,32,28,0,7);g.fill();if(f.n==='melon')for(let i=0;i<14;i++){g.fillStyle='#111';g.beginPath();g.ellipse(32+Math.cos(i)*rr(8,18),32+Math.sin(i*1.7)*rr(8,18),1.5,3,i,0,7);g.fill()}if(f.n==='orange')for(let i=0;i<8;i++){g.strokeStyle='#ffd08a';g.beginPath();g.moveTo(32,32);g.lineTo(32+Math.cos(i*.785)*28,32+Math.sin(i*.785)*28);g.stroke()}});
+const targets=[],halves=[],parts=[],pops=[];
+function makeFruit(f){const g=new THREE.Group();const m=new THREE.Mesh(new THREE.SphereGeometry(f.r,20,14),new THREE.MeshStandardMaterial({map:skinTex[f.n],roughness:.45,emissive:f.gold?'#ffaa00':'#000',emissiveIntensity:f.gold?.6:0}));if(f.sy)m.scale.y=f.sy;g.add(m);
+  if(f.n==='apple'){const st=new THREE.Mesh(new THREE.CylinderGeometry(.006,.008,.05,5),M('#4a2a10'));st.position.y=f.r;g.add(st);const lf=new THREE.Mesh(new THREE.CircleGeometry(.03,6),M('#3a8a2a',{side:THREE.DoubleSide}));lf.scale.y=.5;lf.position.set(.02,f.r+.02,0);g.add(lf)}
+  if(f.gold){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:'#ffd040',transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(.7,.7,1);g.add(s)}return g}
+function makeBomb(){const g=new THREE.Group();const m=new THREE.Mesh(new THREE.SphereGeometry(.13,18,12),M('#18181c',{metalness:.6,roughness:.35}));g.add(m);for(let i=0;i<10;i++){const s=new THREE.Mesh(new THREE.ConeGeometry(.025,.08,5),M('#2a2a30',{metalness:.6}));const d=V(rr(-1,1),rr(-1,1),rr(-1,1)).normalize();s.position.copy(d).multiplyScalar(.14);s.quaternion.setFromUnitVectors(V(0,1,0),d);g.add(s)}
+  const fuse=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:'#ff3a1a',transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));fuse.scale.set(.2,.2,1);fuse.position.y=.17;g.add(fuse);g.userData.fuse=fuse;return g}
+const GRAV=9.8;
+function launch(kind,arriveAt,lane){const T=1.55;const P=V(lane[0],lane[1],-1.05);const S=V(P.x*rr(.4,1.6)+rr(-1.2,1.2),rr(.2,.8),-16);const v=P.clone().sub(S).divideScalar(T);v.y+=.5*GRAV*T;
+  let f=null,obj;if(kind==='bomb')obj=makeBomb();else{f=kind==='gold'?FRUIT[5]:FRUIT[Math.floor(Math.random()*5)];obj=makeFruit(f)}obj.position.copy(S);obj.visible=false;scene.add(obj);
+  targets.push({obj,f,bomb:kind==='bomb',v,spin:V(rr(-4,4),rr(-4,4),rr(-4,4)),launchAt:arriveAt-T,r:f?f.r*(f.sy||1):.15,done:false})}
+function halfMesh(f,sign){const g=new THREE.Group();const h=new THREE.Mesh(new THREE.SphereGeometry(f.r,18,10,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({map:skinTex[f.n],roughness:.45,side:THREE.DoubleSide}));g.add(h);
+  const c=new THREE.Mesh(new THREE.CircleGeometry(f.r,20),new THREE.MeshStandardMaterial({map:fleshTex[f.n],roughness:.6}));c.rotation.x=Math.PI/2;g.add(c);if(f.sy)g.scale.y=f.sy;return g}
+function slice(t,n,tipV){t.done=true;scene.remove(t.obj);const p=t.obj.position;
+  for(const sgn of[1,-1]){const h=halfMesh(t.f,sgn);h.position.copy(p).addScaledVector(n,sgn*.02);h.quaternion.setFromUnitVectors(V(0,1,0),n.clone().multiplyScalar(sgn));scene.add(h);halves.push({m:h,v:t.v.clone().multiplyScalar(.25).addScaledVector(n,sgn*2.2).addScaledVector(tipV,.12),w:V(rr(-6,6),rr(-6,6),rr(-6,6)),life:2.2})}
+  burst(p,t.f.flesh,16,1)}
+function burst(p,col,n,s=1){for(let i=0;i<n;i++){let q=parts.find(q=>q.life<=0);if(!q){if(parts.length>300)return;q={m:new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})),v:V()};scene.add(q.m);parts.push(q)}
+  q.m.material.color.set(col);q.m.position.copy(p);q.v.set(rr(-3,3),rr(-1,4),rr(-3,2)).multiplyScalar(s);q.life=q.max=rr(.35,.7);q.sz=rr(.05,.14)*s;q.m.visible=true}}
+// ============================================================= music on the beat (all synthesized) and sounds
+let AC=null,master=null,noiseB=null;const BPM=124,BEAT=60/BPM,SONG=128;// song length in beats... about a minute per 124
+function audioInit(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);noiseB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){AC=null}}
+function tone(t,d,f0,f1,v,type='sine'){if(!AC)return;const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d);const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02)}
+function noise(t,d,f,q,v,type='bandpass'){if(!AC)return;const s=AC.createBufferSource();s.buffer=noiseB;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(master);s.start(t);s.stop(t+d+.02)}
+const SCALE=[0,3,5,7,10,12,15];const root=110;let nextBeat=0,beatNo=0,songT0=0;
+function schedule(){if(!AC||state!=='play')return;while(nextBeat<AC.currentTime+.2){const t=nextBeat,b=beatNo;
+    tone(t,.3,140,45,.55);if(b%2===1)noise(t,.18,1800,.8,.22);noise(t+BEAT/2,.05,8000,1,.08,'highpass');noise(t+BEAT*.75,.04,8000,1,.05,'highpass');
+    const bar=Math.floor(b/4)%4,bass=[0,0,-2,-4][bar];tone(t,BEAT*.9,root*Math.pow(2,bass/12)/2,root*Math.pow(2,bass/12)/2,.16,'sawtooth');
+    if(b>=8){const n=SCALE[(b*5+bar*3)%SCALE.length];tone(t+BEAT/2,BEAT*.45,root*2*Math.pow(2,(n+bass)/12),root*2*Math.pow(2,(n+bass)/12),.05,'square')}
+    nextBeat+=BEAT;beatNo++}}
+const SFX={slice(){if(!AC)return;const t=AC.currentTime;noise(t,.12,3500,1.5,.25);tone(t,.08,900,1800,.05,'triangle')},swish(v){if(!AC)return;noise(AC.currentTime,.15,1200+v*300,2,Math.min(.12,v*.02))},
+  boom(){if(!AC)return;const t=AC.currentTime;tone(t,.6,90,30,.5);noise(t,.6,600,.7,.35,'lowpass')},miss(){if(!AC)return;tone(AC.currentTime,.2,300,180,.08,'triangle')},gold(){if(!AC)return;const t=AC.currentTime;[880,1320,1760].forEach((f,i)=>tone(t+i*.06,.15,f,f,.1,'triangle'))}};
+// ============================================================= game state
+let state='menu',score=0,combo=0,maxCombo=0,mult=1,health=100,sliced=0,missed=0,perf=0,hi=0,swingCool=0;try{hi=+localStorage.getItem('bladestorm-hi')||0}catch(e){}
+const pivot=V(.22,1.08,-.32),dir=V(0,1,0),dirS=V(0,1,0),tip=V(),base=V(),pTip=V(),pBase=V(),tipVel=V();let swingSpd=0;
+const mouse={x:0,y:0,on:false};addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=1-e.clientY/innerHeight*2;mouse.on=true});
+PAD.cfg={big:'SWORD',hint:'Hold it like a sword handle, screen facing you, pointing up. Tap CENTER to line it up.',btns:[{id:'cal',label:'CENTER'},{id:'start',label:'START'}],acc:'#ff5ac8'};
+PAD.onLink=()=>{padCal('B');$('pst').textContent='PHONE CONNECTED · tap START on the phone';$('pst').className='s ok'};
+PAD.onBtn=id=>{if(id==='cal'){padCal('B');padBuzz(40);say('SWORD CENTERED','',1)}if(id==='start'&&state!=='play')startGame()};
+PAD.onDown=()=>{if(state==='over'||state==='menu')startGame()};
+padInit($('qr'),$('pcode'),$('purl'),(t,ok)=>{$('pst').textContent=t;$('pst').className='s'+(ok?' ok':'')});
+function startGame(noAudio){if(noAudio!==true)audioInit();else AC=null;for(const t of targets)scene.remove(t.obj);targets.length=0;state='play';menu.style.display='none';document.body.classList.add('playing');score=0;combo=0;maxCombo=0;health=100;sliced=0;missed=0;
+  songT0=AC?AC.currentTime+.3:perf+.3;nextBeat=songT0;beatNo=0;plan();say('SLICE ON THE BEAT','',2)}
+// pre-plan the whole song: what flies in on each beat
+function plan(){const now=AC?0:0;for(let b=6;b<SONG*2;b++){const inten=Math.min(1,b/180);const r=Math.random();const at=b*BEAT;let n=0;
+   if(b%2===0)n=1;if(b>40&&b%4===1&&r<.5)n=1;if(b>90&&r<.25+inten*.3)n=Math.max(n,2);if(b<16&&b%4)n=0;
+   for(let k=0;k<n;k++){const kind=Math.random()<(.08+inten*.1)&&b>20?'bomb':Math.random()<.04?'gold':'fruit';const lane=[rr(-.65,.65),rr(1.0,1.85)];launch(kind,at+(k?BEAT/2:0),lane)}}
+  songLen=SONG*2*BEAT+3}
+let songLen=0;
+function songTime(){return AC?AC.currentTime-songT0:perf-songT0}
+function endGame(){state='over';document.body.classList.remove('playing');if(score>hi){hi=score;try{localStorage.setItem('bladestorm-hi',score)}catch(e){}}menu.style.display='flex';$('title').textContent=health>0?'SONG CLEAR':'BLADE BROKEN';
+  const acc=sliced+missed?Math.round(sliced/(sliced+missed)*100):0;$('sub').textContent=`SCORE ${score.toLocaleString()} · ${acc}% · MAX COMBO ${maxCombo} · RANK ${acc>=95?'S':acc>=85?'A':acc>=70?'B':'C'}`;$('hi').textContent='HIGH SCORE '+hi.toLocaleString();$('bStart').textContent='PLAY AGAIN';padBuzz(300)}
+$('bStart').addEventListener('click',startGame);$('bFull').addEventListener('click',()=>{try{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}catch(e){}});
+$('hi').textContent=hi?'HIGH SCORE '+hi.toLocaleString():'';
+let msgTxt='',msgT=0,msgSub='';function say(t,s,d){msgTxt=t;msgSub=s||'';msgT=d}
+// ============================================================= update
+const _a=V(),_b=V(),_c=V(),_d=V(),_e=V();
+function segDist(p,a,b){_d.copy(b).sub(a);const t=clamp(_e.copy(p).sub(a).dot(_d)/_d.lengthSq(),0,1);return _e.copy(a).addScaledVector(_d,t).distanceTo(p)}
+function step(dt){perf+=dt;schedule();
+  // where the sword points: the phone's top edge, or toward the mouse
+  if(padLive()&&PAD.o){const ax=padAxes();padScene(ax.U,dir).normalize()}else if(mouse.on){_a.set(mouse.x*1.25,1.35+mouse.y*.9,-1.3);dir.copy(_a).sub(pivot).normalize()}else dir.set(.2,1,-.3).normalize();
+  dirS.lerp(dir,Math.min(1,dt*30)).normalize();
+  const hand=_c.copy(pivot).addScaledVector(dirS,.12);sword.position.copy(hand);sword.quaternion.setFromUnitVectors(V(0,1,0),dirS);
+  pTip.copy(tip);pBase.copy(base);base.copy(hand).addScaledVector(dirS,.2);tip.copy(hand).addScaledVector(dirS,.06+BLEN);tipVel.copy(tip).sub(pTip).divideScalar(Math.max(dt,1e-3));swingSpd=tipVel.length();swordL.position.copy(hand).addScaledVector(dirS,.7);swordL.intensity=.6+Math.min(2,swingSpd*.15);
+  swingCool-=dt;if(swingSpd>9&&swingCool<=0){SFX.swish(swingSpd);swingCool=.25}
+  // trail
+  trail.unshift([base.clone(),tip.clone()]);if(trail.length>TRN)trail.pop();for(let i=0;i<TRN;i++){const s=trail[Math.min(i,trail.length-1)];trPos.set([s[0].x,s[0].y,s[0].z,s[1].x,s[1].y,s[1].z],i*6);const a=(1-i/TRN)*Math.min(1,swingSpd/8);trA[i*2]=0;trA[i*2+1]=a}trG.attributes.position.needsUpdate=true;trG.attributes.alpha.needsUpdate=true;
+  // fruit flight and slicing
+  const st=songTime();
+  if(state==='play'){for(const t of targets){if(t.done)continue;if(st<t.launchAt)continue;if(!t.obj.visible){t.obj.visible=true}
+      t.v.y-=GRAV*dt;t.obj.position.addScaledVector(t.v,dt);t.obj.rotation.x+=t.spin.x*dt;t.obj.rotation.y+=t.spin.y*dt;if(t.bomb)t.obj.userData.fuse.material.opacity=.5+Math.random()*.5;
+      // swept blade test: a few steps between last frame's blade and this frame's
+      if(swingSpd>1.6&&t.obj.position.z>-2.4){let hit=false;for(let k=0;k<=6&&!hit;k++){const u=k/6;_a.copy(pBase).lerp(base,u);_b.copy(pTip).lerp(tip,u);if(segDist(t.obj.position,_a,_b)<t.r+.09)hit=true}
+        if(hit){if(t.bomb){t.done=true;scene.remove(t.obj);burst(t.obj.position,'#ff6a1a',30,2);SFX.boom();health-=25;combo=0;padBuzz([250,60,250]);shakeT=.5;say('BOMB!','',1)}
+          else{const n=_c.copy(dirS).cross(tipVel).normalize();if(!isFinite(n.x))n.set(1,0,0);slice(t,n.clone(),tipVel.clone());combo++;maxCombo=Math.max(maxCombo,combo);mult=1+Math.min(7,Math.floor(combo/8));const pts=t.f.pts*mult*(swingSpd>12?2:1);score+=pts;sliced++;health=Math.min(100,health+3);
+            pops.push({p:t.obj.position.clone(),t:'+'+pts,life:.8,c:t.f.gold?'#ffd040':'#fff'});SFX.slice();if(t.f.gold)SFX.gold();padBuzz(t.f.gold?80:25)}}}
+      if(!t.done&&t.obj.position.z>.6){t.done=true;scene.remove(t.obj);if(!t.bomb){missed++;combo=0;health-=6;SFX.miss()}}}
+    if(health<=0)endGame();else if(st>songLen)endGame()}
+  for(let i=halves.length-1;i>=0;i--){const h=halves[i];h.life-=dt;h.v.y-=GRAV*dt;h.m.position.addScaledVector(h.v,dt);h.m.rotation.x+=h.w.x*dt;h.m.rotation.y+=h.w.y*dt;if(h.m.position.y<.05){h.m.position.y=.05;h.v.multiplyScalar(.5);h.v.y=Math.abs(h.v.y)*.3}if(h.life<=0){scene.remove(h.m);halves.splice(i,1)}}
+  for(const q of parts){if(q.life<=0)continue;q.life-=dt;q.v.y-=6*dt;q.m.position.addScaledVector(q.v,dt);const k=q.life/q.max;q.m.material.opacity=k;q.m.scale.setScalar(q.sz*(.5+k));if(q.life<=0)q.m.visible=false}
+  for(let i=0;i<PET;i++){const v=petV[i];petP[i*3]+=Math.sin(perf+v[2])*v[0]*dt;petP[i*3+1]-=v[1]*dt*.6;petP[i*3+2]+=dt*.3;if(petP[i*3+1]<0||petP[i*3+2]>2){petP[i*3]=rr(-8,8);petP[i*3+1]=rr(6,9);petP[i*3+2]=rr(-30,-5)}}petG.attributes.position.needsUpdate=true;
+  for(const l of lanterns)l.rotation.y=Math.sin(perf+l.position.z)*.2;
+  // camera bobs to the beat, shakes on bombs
+  const bp=AC&&state==='play'?((AC.currentTime-songT0)/BEAT)%1:0;cam.position.set((shakeT>0?rr(-1,1)*shakeT*.08:0),1.62+(bp<.1?.01:0),.25);shakeT=Math.max(0,shakeT-dt);
+  msgT=Math.max(0,msgT-dt);if(noRender)return;R.render(scene,cam);drawHud()}
+let shakeT=0;
+function sizeAll(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();const dpr=Math.min(devicePixelRatio,2);hc.width=innerWidth*dpr;hc.height=innerHeight*dpr;hg.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',sizeAll);sizeAll();
+function txt(t,x,y,size,col,al='center'){hg.font=`900 ${size}px Rubik,system-ui`;hg.textAlign=al;hg.lineWidth=Math.max(3,size/7);hg.strokeStyle='rgba(0,0,0,.7)';hg.strokeText(t,x,y);hg.fillStyle=col;hg.fillText(t,x,y)}
+function drawHud(){const W=innerWidth,H=innerHeight;hg.clearRect(0,0,W,H);if(state!=='play')return;
+  txt(score.toLocaleString(),24,52,36,'#fff','left');if(mult>1)txt('x'+mult,24,88,26,'#ff5ac8','left');if(combo>4)txt(combo+' COMBO',W/2,H-40,30,'#ff9ad8');
+  const bw=Math.min(420,W*.4);hg.fillStyle='rgba(0,0,0,.5)';hg.fillRect(W/2-bw/2-3,18,bw+6,16);hg.fillStyle=health>40?'#5aff9a':health>20?'#ffd040':'#ff4a3a';hg.fillRect(W/2-bw/2,21,bw*Math.max(0,health)/100,10);
+  const prog=clamp(songTime()/songLen,0,1);hg.fillStyle='#ff5ac8';hg.fillRect(0,H-4,W*prog,4);
+  for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.life-=1/60;if(p.life<=0){pops.splice(i,1);continue}_a.copy(p.p).project(cam);hg.globalAlpha=Math.min(1,p.life*2);txt(p.t,(_a.x+1)/2*W,(1-_a.y)/2*H-(.8-p.life)*60,22,p.c);hg.globalAlpha=1}
+  if(msgT>0){hg.globalAlpha=Math.min(1,msgT);txt(msgTxt,W/2,H*.3,44,'#ff5ac8');hg.globalAlpha=1}
+  if(PAD.linked&&!padLive())txt('PHONE SIGNAL LOST',W/2,H-80,18,'#ff7a5a')}
+let last=performance.now(),noRender=false;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;try{step(dt)}catch(err){showErr(String(err&&err.stack||err).slice(0,600))}}
+requestAnimationFrame(frame);
+window.__T={sim(s){noRender=true;for(let i=0;i<s*60;i++)step(1/60);noRender=false},start:startGame,mouse,st:()=>({state,score,health,sliced,missed,combo,t:songTime().toFixed(1),n:targets.filter(t=>!t.done).length})};
+}
+</script></body></html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Phone Games · Gluebox</title>
+<meta name="claude:search" content="Gluebox phone games: games where your phone is the controller and your PC is the screen. Ridgeline (steering wheel), Primal Run (light gun), Blade Storm (sword), Reel Deal (fishing rod), Strike Lane (bowling ball), plus phone-only motion games Dead Air, Holdout and Starhelm.">
+<style>
+/* VOICE: arcade flyer, punchy, a little goofy
+   IDEA: a wall of cabinet marquees, each one a different thing your phone turns into
+   PICTURE: a phone silhouette morphing into a wheel, a gun, a sword, a rod, a ball
+   COLOUR and TYPE: night ink #10121c, signal mint #4af0b0, per-game accent colours; Rubik
+   LAYOUT: hero line, then a grid of game cards with a drawn icon each */
+*{box-sizing:border-box}html,body{margin:0;background:#10121c;color:#fff;font-family:Rubik,system-ui,sans-serif}
+header{padding:56px 24px 24px;text-align:center}h1{margin:0;font-weight:900;font-size:clamp(44px,8vw,88px);color:#4af0b0;letter-spacing:1px}
+header p{margin:10px auto 0;max-width:640px;font-size:18px;line-height:1.45;opacity:.85}
+h2{font-weight:900;font-size:22px;letter-spacing:3px;margin:34px 24px 14px;opacity:.75;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;max-width:1180px;margin:0 auto;padding:0 20px}
+a.card{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:#fff;background:#181b2a;border:2px solid #ffffff14;border-radius:18px;padding:18px;transition:transform .15s,border-color .15s}
+a.card:hover,a.card:focus-visible{transform:translateY(-3px);border-color:var(--a);outline:none}
+a.card svg{width:84px;height:84px}a.card b{font-size:26px;font-weight:900;color:var(--a)}a.card span{font-size:15px;line-height:1.4;opacity:.85}a.card i{font-style:normal;font-size:13px;letter-spacing:2px;font-weight:700;opacity:.6}
+footer{text-align:center;padding:40px 20px 60px;font-size:15px;opacity:.65;line-height:1.5}
+@media (prefers-reduced-motion:reduce){a.card{transition:none}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&display=swap" rel="stylesheet">
+</head><body>
+<header><h1>PHONE GAMES</h1><p>Your PC is the screen. Your phone is the controller: a steering wheel, a light gun, a sword, a fishing rod, a bowling ball. Open a game on your PC, scan the QR code with your phone, done.</p></header>
+<h2>PHONE + PC</h2>
+<div class="grid">
+ <a class="card" href="/ridgeline/" style="--a:#ff8a2a"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#ff8a2a" stroke-width="9"/><circle cx="50" cy="50" r="10" fill="#ff8a2a"/><path d="M14 50h26M60 50h26M50 60v28" stroke="#ff8a2a" stroke-width="8"/></svg><i>PHONE = STEERING WHEEL</i><b>RIDGELINE</b><span>Off-road trucks, a mountain, a lake, an airstrip, AI races, delivery jobs and a garage. Flick the phone up to jump.</span></a>
+ <a class="card" href="/primalrun/" style="--a:#ffd21a"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="#ffd21a" stroke-width="7"/><path d="M50 8v24M50 68v24M8 50h24M68 50h24" stroke="#ffd21a" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="50" r="6" fill="#e8321a"/></svg><i>PHONE = LIGHT GUN</i><b>PRIMAL RUN</b><span>An arcade jeep ride through a dinosaur park. Point the phone at the screen, the whole phone is the trigger.</span></a>
+ <a class="card" href="/bladestorm/" style="--a:#ff5ac8"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M78 10 L36 60 L42 66 L86 16Z" fill="#ff5ac8"/><path d="M30 56l16 16" stroke="#c8a040" stroke-width="7" stroke-linecap="round"/><path d="M34 70 L16 88" stroke="#6a3a7a" stroke-width="9" stroke-linecap="round"/><circle cx="66" cy="66" r="12" fill="#2a7a2a"/><path d="M54 66h24" stroke="#ff3a4a" stroke-width="4"/></svg><i>PHONE = SWORD</i><b>BLADE STORM</b><span>Slice fruit that flies at you on the beat in a neon night dojo. Don't touch the bombs.</span></a>
+ <a class="card" href="/reeldeal/" style="--a:#ffb04a"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 86 Q40 40 84 14" fill="none" stroke="#ffb04a" stroke-width="6" stroke-linecap="round"/><path d="M84 14 L84 64" stroke="#fff4e0" stroke-width="2"/><circle cx="84" cy="70" r="7" fill="#e8321a"/><path d="M77 70h14" stroke="#fff" stroke-width="3"/><circle cx="26" cy="70" r="7" fill="none" stroke="#b8bcc0" stroke-width="4"/></svg><i>PHONE = FISHING ROD</i><b>REEL DEAL</b><span>Flick to cast off a sunset dock, jerk up to hook, crank the reel on your phone. Nine fish to collect, one legend.</span></a>
+ <a class="card" href="/strikelane/" style="--a:#2af0ff"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="36" cy="62" r="26" fill="#5a2ab8"/><circle cx="30" cy="54" r="3.5" fill="#05050a"/><circle cx="38" cy="50" r="3.5" fill="#05050a"/><circle cx="38" cy="58" r="3.5" fill="#05050a"/><path d="M76 20c-6 0-6 10-4 16-4 8-6 18-2 30 2 8 10 8 12 0 4-12 2-22-2-30 2-6 2-16-4-16z" fill="#f8f6f0"/><path d="M71 40h10M70 44h12" stroke="#d81a2a" stroke-width="3"/></svg><i>PHONE = BOWLING BALL</i><b>STRIKE LANE</b><span>Hold, swing your arm and let go. Real pin physics, hook spin, ten frames in a neon alley.</span></a>
+</div>
+<h2>PHONE ONLY (MOTION)</h2>
+<div class="grid">
+ <a class="card" href="/deadair/" style="--a:#c8c8b0"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="14" y="26" width="58" height="44" rx="6" fill="none" stroke="#c8c8b0" stroke-width="6"/><path d="M72 40l16-10v36l-16-10z" fill="#c8c8b0"/><circle cx="26" cy="38" r="5" fill="#e8321a"/></svg><i>WALK WITH YOUR PHONE</i><b>DEAD AIR</b><span>A liminal camcorder game. Your phone is the camera.</span></a>
+ <a class="card" href="/holdout/" style="--a:#e8321a"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 44h50l8-8h10v12H76v8H60l-6 22H40l6-22H20z" fill="#e8321a"/></svg><i>AIM WITH YOUR PHONE</i><b>HOLDOUT</b><span>Zombie waves at a gas station. Move the phone to aim.</span></a>
+ <a class="card" href="/starhelm/" style="--a:#5ab0ff"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 12 L60 54 L86 66 L60 70 L50 88 L40 70 L14 66 L40 54Z" fill="#5ab0ff"/></svg><i>PHONE = YOKE</i><b>STARHELM</b><span>Fly a starship by tilting your phone like a yoke.</span></a>
+</div>
+<footer>Phone link works when the game is opened from gluebox.net in Chrome. If a game can't find your phone, open the page your QR code points to and type the 4-letter code.</footer>
+</body></html>
