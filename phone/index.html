@@ -128,7 +128,13 @@ $('go').addEventListener('click',async()=>{const code=$('code').value.trim().toU
   setTimeout(()=>{if(!S.o)$('hint').textContent='No motion data. Open this page in Chrome from gluebox.net.'},1500)});
 // ---------- wheel numbers (when a wheel or yoke is on screen): turn = a, tip forward/back = p, swing left/right = l
 let lastNotch=0;
-function wheelNums(){if(cfg.layout!=='wheel'||!GY.have)return null;if(!calQ)calQ=GY.q.clone();_r.copy(calQ).invert().multiply(GY.q);_e.setFromQuaternion(_r,'YXZ');const a=Math.max(-1.6,Math.min(1.6,-_e.z)),p=Math.max(-1,Math.min(1,-_e.x)),l=_e.y;
+// The phone can be mounted any way round (landscape, upside down, portrait in a cardboard yoke).
+// When centred, find which way is "up" on the screen and measure pitch/roll/yaw around that, not the screen's own axes.
+let mountFor=null,mountQ=new THREE.Quaternion();const _mi=new THREE.Quaternion(),_up=new THREE.Vector3();
+function mountFrame(cq){_up.set(0,1,0).applyQuaternion(_mi.copy(cq).invert());const m=Math.hypot(_up.x,_up.y);const phi=m<.35?0:Math.atan2(-_up.x,_up.y);return new THREE.Quaternion().setFromAxisAngle(_z,phi)}
+// if the screen rotates by itself, re-centre so the yoke doesn't jump
+let lastSo=null;setInterval(()=>{const o=so();if(lastSo!==null&&o!==lastSo)calQ=null;lastSo=o},300);
+function wheelNums(){if(cfg.layout!=='wheel'||!GY.have)return null;if(!calQ)calQ=GY.q.clone();if(mountFor!==calQ){mountFor=calQ;mountQ=mountFrame(calQ)}_r.copy(calQ).invert().multiply(GY.q);_r.premultiply(_mi.copy(mountQ).invert()).multiply(mountQ);_e.setFromQuaternion(_r,'YXZ');const a=Math.max(-1.6,Math.min(1.6,-_e.z)),p=Math.max(-1,Math.min(1,-_e.x)),l=_e.y;
   $('wg').setAttribute('transform',`rotate(${(a*180/Math.PI).toFixed(1)})`+(cfg.style==='yoke'?` translate(0 ${(-p*30).toFixed(1)})`:''));
   const notch=Math.floor(a/(Math.PI/4));if(notch!==lastNotch){vib(Math.min(notch,lastNotch)===-1&&Math.max(notch,lastNotch)===0?25:8);lastNotch=notch}
   if(cfg.tiltBar){const v=Math.abs(p)<.08?0:Math.max(-1,Math.min(1,(p-Math.sign(p)*.08)/.37)),i=$('tiltbar').querySelector('i');i.style.height=Math.abs(v)*50+'%';i.style.top=v>0?(50-v*50)+'%':'50%';i.style.background=v>0?'#5ad05a':'#ff5a3a'}
