@@ -651,7 +651,7 @@ $('bTilt').addEventListener('click',()=>{if(window.DeviceOrientationEvent&&typeo
 // The phone reports raw sensors, touches, holds, a slider, crank turns and (for wheel/yoke layouts) its own wheel angles.
 const PAD={o:null,so:0,m:0,rr:[0,0,0],acc:[0,0,0],hb:{},sl:0,wh:null,last:0,linked:false,ok:false,ch:null,code:'',f:[0,1],aim0:null,cfg:{},onDown:null,onUp:null,onBtn:null,onLink:null,crank:0};
 const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-const PAD_GAMES=[{id:'mouseparty',name:'MOUSE PARTY',what:'mouse',path:'/mouseparty/'},{id:'ridgeline',name:'RIDGELINE',what:'steering wheel',path:'/ridgeline/'},{id:'tailwind',name:'TAILWIND',what:'plane yoke',path:'/tailwind/'},{id:'primalrun',name:'PRIMAL RUN',what:'light gun',path:'/primalrun/'},
+const PAD_GAMES=[{id:'mouseparty',name:'MOUSE PARTY',what:'mouse',path:'/mouseparty/'},{id:'flipout',name:'FLIP OUT',what:'pinball flippers',path:'/flipout/'},{id:'ridgeline',name:'RIDGELINE',what:'steering wheel',path:'/ridgeline/'},{id:'tailwind',name:'TAILWIND',what:'plane yoke',path:'/tailwind/'},{id:'primalrun',name:'PRIMAL RUN',what:'light gun',path:'/primalrun/'},
   {id:'bladestorm',name:'BLADE STORM',what:'sword',path:'/bladestorm/'},{id:'reeldeal',name:'REEL DEAL',what:'fishing rod',path:'/reeldeal/'},{id:'strikelane',name:'STRIKE LANE',what:'bowling ball',path:'/strikelane/'},{id:'hub',name:'ALL GAMES',what:'menu',path:'/phonegames/'}];
 function padSend(ev,p){if(PAD.ok)try{PAD.ch.send({type:'broadcast',event:ev,payload:p})}catch(e){}}
 function padBuzz(p){padSend('buzz',{p})}

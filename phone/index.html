@@ -55,7 +55,7 @@ button{font:700 15px Rubik,system-ui,sans-serif;cursor:pointer}
 <script type="module">
 const $=id=>document.getElementById(id);
 const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-const GAMES=[['mouseparty','MOUSE PARTY','mouse'],['ridgeline','RIDGELINE','steering wheel'],['tailwind','TAILWIND','plane yoke'],['primalrun','PRIMAL RUN','light gun'],['bladestorm','BLADE STORM','sword'],['reeldeal','REEL DEAL','fishing rod'],['strikelane','STRIKE LANE','bowling ball'],['hub','ALL GAMES','menu on the PC']];
+const GAMES=[['mouseparty','MOUSE PARTY','mouse'],['flipout','FLIP OUT','pinball'],['ridgeline','RIDGELINE','steering wheel'],['tailwind','TAILWIND','plane yoke'],['primalrun','PRIMAL RUN','light gun'],['bladestorm','BLADE STORM','sword'],['reeldeal','REEL DEAL','fishing rod'],['strikelane','STRIKE LANE','bowling ball'],['hub','ALL GAMES','menu on the PC']];
 const qs=new URLSearchParams(location.search);if(qs.get('r'))$('code').value=qs.get('r').toUpperCase().slice(0,4);
 // ---------- raw sensors (the PC does most of the math)
 const S={o:null,rr:[0,0,0],acc:[0,0,0],hist:[]};
