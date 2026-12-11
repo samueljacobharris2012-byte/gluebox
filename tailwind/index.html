@@ -480,7 +480,7 @@ function buildCockpit(P,g){const E=EYES[P.id],ck=new THREE.Group();ck.position.s
     if(gld){for(const s of[-1,1])box(.06,.5,2.2,mW,s*.42,-.72,-.2);const t=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,6,20,Math.PI),mT);t.position.set(0,-.34,.38);ck.add(t)}
     {const yy=-.25,shaftZ=pz+.04;bar([0,yy,shaftZ],[0,yy,-.5],.018,mK);const y=piv(0,yy,-.54);y.userData.z0=-.54;const hub=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.05),mG);y.add(hub);
       for(const s of[-1,1]){bar([0,0,0],[s*.17,.02,0],.022,mG,y);bar([s*.17,.02,0],[s*.19,-.11,.015],.026,mG,y);bar([s*.17,.02,0],[s*.17,.07,0],.02,mG,y)}const badge=new THREE.Mesh(new THREE.CircleGeometry(.025,16),new THREE.MeshStandardMaterial({color:P.col}));badge.position.z=.026;y.add(badge);parts.yokes=[y]}
-    if(!gld){const th=piv(-.5,-.62,-.55);bar([0,0,0],[0,.13,0],.01,mK,th);const k=new THREE.Mesh(new THREE.SphereGeometry(.025,10,8),new THREE.MeshStandardMaterial({color:'#1a1a1a'}));k.position.y=.14;th.add(k);parts.thr=th}else{const th=piv(-.36,-.6,-.4);bar([0,0,0],[0,.12,0],.01,mK,th);const k=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshStandardMaterial({color:'#2a5ab8'}));k.position.y=.13;th.add(k)}
+    if(!gld){const th=piv(.2,-.44,pz+.05);th.userData.z0=pz+.05;bar([0,0,0],[0,0,.09],.008,mK,th);const k=new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.03,14),new THREE.MeshStandardMaterial({color:'#1a1a1a',roughness:.6}));k.rotation.x=Math.PI/2;k.position.z=.095;th.add(k);const a=new THREE.Object3D();a.position.z=.1;th.add(a);parts.plunger=th;parts.thrA=a;box(.05,.04,.01,mT,.2,-.44,pz+.05)}else{const th=piv(-.36,-.6,-.4);bar([0,0,0],[0,.12,0],.01,mK,th);const k=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshStandardMaterial({color:'#2a5ab8'}));k.position.y=.13;th.add(k)}
     pedals(0,-.92,pz-.08);cyl(.02,.02,.02,mR,.2,-.98,-.9);
     draw=()=>drawGA(cv,fdata())}
   if(type==='liner'){const cx=.55,cv=ckCanvas(2048,512),mcp=ckCanvas(1024,64),ov=staticPanel(512,512,(g2,w,h)=>switches(g2,w,h,'#4a5058'));cvs.push(cv,mcp);
@@ -490,7 +490,7 @@ function buildCockpit(P,g){const E=EYES[P.id],ck=new THREE.Group();ck.position.s
     box(3.2,.05,1.6,mW,cx,.44,-.1,-.12);screen(ov,1.05,.95,cx,.4,-.05,Math.PI/2+.12);box(1.12,.04,1.0,mP,cx,.42,-.05,-.12);
     glass(1.35,.5,cx-.7,.1,-.82,-.55);glass(1.35,.5,cx+.7,.1,-.82,-.55);
     box(.46,.42,1.1,mP,cx,-.95,-.35);const ped=staticPanel(256,512,(g2,w,h)=>switches(g2,w,h,'#2e3238'));screen(ped,.44,1.0,cx,-.735,-.3,-Math.PI/2);
-    parts.thrs=[];for(let i=0;i<4;i++){const th=piv(cx-.12+i*.08,-.74,-.6);bar([0,0,0],[0,.16,0],.012,mK,th);box(.05,.03,.03,new THREE.MeshStandardMaterial({color:'#1a1a1a'}),0,.17,0,0,0,0,th);parts.thrs.push(th)}
+    box(.42,.2,.3,mP,cx,-.62,-.84);parts.thrs=[];for(let i=0;i<4;i++){const th=piv(cx-.12+i*.08,-.52,-.84);bar([0,0,0],[0,.16,0],.012,mK,th);box(.05,.03,.03,new THREE.MeshStandardMaterial({color:'#1a1a1a'}),0,.17,0,0,0,0,th);parts.thrs.push(th)}
     parts.yokes=[];for(const x of[0,1.1]){bar([x,-1.18,-.95],[x,-.34,-.68],.03,mT);const y=piv(x,-.3,-.62);y.userData.z0=-.62;box(.36,.045,.045,mG,0,0,0,0,0,0,y);for(const s of[-1,1])bar([s*.18,0,0],[s*.19,-.12,.02],.022,mG,y);box(.08,.06,.05,mK,0,.01,.01,0,0,0,y);parts.yokes.push(y)}
     for(const s of[-1,1])box(.3,.1,.9,mP,cx+s*1.3,-.74,-.25);pedals(0,-1.12,-.95);
     draw=()=>{const d=fdata();drawLiner(cv,d);drawMcp(mcp,d)}}
@@ -499,7 +499,7 @@ function buildCockpit(P,g){const E=EYES[P.id],ck=new THREE.Group();ck.position.s
     box(.94,.36,.1,mP,0,-.47,-.78,-.25);screen(cv,.88,.275,0,-.47,-.725,-.25);box(.28,.09,.22,mT,0,-.255,-.69);screen(hud,.27,.27,0,-.06,-.66,-.12,0,true);bar([-.14,-.21,-.68],[-.14,.07,-.64],.006,mT);bar([.14,-.21,-.68],[.14,.07,-.64],.006,mT);
     const bow=new THREE.Mesh(new THREE.TorusGeometry(.52,.022,6,28,Math.PI),mT);bow.position.set(0,-.45,-.5);bow.rotation.x=-.25;ck.add(bow);const rear=new THREE.Mesh(new THREE.TorusGeometry(.54,.03,6,28,Math.PI),mT);rear.position.set(0,-.45,.55);ck.add(rear);
     glass(.95,.6,0,-.12,-.62,-.75);const st=piv(0,-.82,-.46);bar([0,0,0],[0,.5,0],.016,mG,st);cyl(.03,.034,.13,new THREE.MeshStandardMaterial({color:'#1a1a1a',roughness:.9}),0,.56,0,-.2,0,0,st);cyl(.012,.012,.03,mR,0,.63,-.02,0,0,0,st);const boot=new THREE.Mesh(new THREE.CylinderGeometry(.06,.1,.1,10),mG);boot.position.set(0,-.8,-.46);ck.add(boot);parts.stick=st;
-    const th=piv(-.38,-.47,-.15);box(.05,.12,.07,mG,0,.06,0,0,0,0,th);parts.thr=th;pedals(0,-.92,-.85);
+    box(.1,.2,.3,mP,-.36,-.48,-.48);const th=piv(-.36,-.38,-.48);box(.05,.12,.07,mG,0,.06,0,0,0,0,th);const ta=new THREE.Object3D();ta.position.y=.11;th.add(ta);parts.thr=th;parts.thrA=ta;pedals(0,-.92,-.85);
     draw=()=>{const d=fdata();drawMFD(cv,d);drawHUD(hud,d)}}
   if(type==='alien'){const cv=ckCanvas(1024,512);cvs.push(cv);const glowM=new THREE.MeshBasicMaterial({color:'#7aff9a'});
     if(P.id==='saucer'){const C0=V(0,-1.05,.3);parts.spin=[];const add=(m,f)=>{ck.add(m);if(f)parts.spin.push([m,f]);return m};const ADD={transparent:true,blending:THREE.AdditiveBlending,depthWrite:false};
@@ -538,14 +538,40 @@ function buildCockpit(P,g){const E=EYES[P.id],ck=new THREE.Group();ck.position.s
     for(const s of[-1,1]){bar([s*1.5,-.38,-1.52],[s*1.5,.22,-1.5],.04,mT);bar([s*1.58,-.38,.9],[s*1.58,.22,.9],.04,mT);bar([s*1.58,.22,-1.5],[s*1.58,.22,.9],.03,mT);bar([s*1.58,-.38,-1.5],[s*1.58,-.38,.9],.03,mT);box(.05,.7,2.4,mW,s*1.6,-.72,-.3)}
     bar([0,-.38,-1.53],[0,.22,-1.51],.02,mT);bar([-1.5,.22,-1.5],[1.5,.22,-1.5],.03,mT);box(3.2,.05,2.6,mW,0,.25,-.2);glass(3,.6,0,-.08,-1.52);
     const wp=piv(-.2,-.5,-.72);wp.rotation.x=-1.0;const wh=piv(0,0,0,wp);const rim=new THREE.Mesh(new THREE.TorusGeometry(.19,.018,8,28),mG);wh.add(rim);for(let i=0;i<3;i++){const a=i/3*Math.PI*2+Math.PI/2;bar([0,0,0],[Math.cos(a)*.19,Math.sin(a)*.19,0],.012,mG,wh)}cyl(.035,.035,.03,mK,0,0,0,Math.PI/2,0,0,wh);parts.wheel=wh;bar([-.2,-.5,-.72],[-.2,-.75,-.9],.025,mG);
-    const th=piv(.45,-.6,-.62);bar([0,0,0],[0,.14,0],.012,mK,th);const k=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),new THREE.MeshStandardMaterial({color:'#d8281a'}));k.position.y=.15;th.add(k);parts.thr=th;
+    const th=piv(.45,-.47,-.7);bar([0,0,0],[0,.14,0],.012,mK,th);const k=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),new THREE.MeshStandardMaterial({color:'#d8281a'}));k.position.y=.15;th.add(k);parts.thr=th;
     draw=()=>drawBoat(cv,fdata())}
+  // ---- hands: left stays on the controls, right goes wherever you're working
+  const anchor=(par,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);par.add(o);return o};
+  const H={};if(parts.yokes){const y=parts.yokes[0];H.L=anchor(y,-.17,-.04,0);H.R=anchor(y,.17,-.04,0)}
+  if(parts.wheel){H.L=anchor(parts.wheel,-.19,0,0);H.R=anchor(parts.wheel,.19,0,0)}
+  if(parts.stick){H.R=anchor(parts.stick,0,.55,0)}
+  if(parts.orbs){H.L=anchor(parts.orbs[0],0,.07,0);H.R=anchor(parts.orbs[1],0,.07,0)}
+  if(parts.thrA)H.T=parts.thrA;else if(parts.thrs){H.T=anchor(parts.thrs[1],.04,.17,0)}else if(parts.thr){H.T=anchor(parts.thr,0,.15,0)}
+  if(type==='fighter')H.L=H.T;
+  H.S=type==='liner'?anchor(ck,.6,-.36,-.98):type==='fighter'?anchor(ck,.34,-.4,-.72):type==='boat'?anchor(ck,.15,-.38,-.9):anchor(ck,.34,-.4,-.75);
+  if(type==='liner'){box(.03,.08,.03,mK,.6,-.4,-.985);const w=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.02,10),mK);w.rotation.x=Math.PI/2;w.position.set(.6,-.35,-.98);ck.add(w)}
+  const skin=new THREE.MeshStandardMaterial({color:P.alien?'#8ad86a':P.jet?'#26282c':'#d8a882',roughness:.75}),sleeve=new THREE.MeshStandardMaterial({color:P.alien?'#2a2a3a':P.jet?'#4a5a3a':P.id==='hover'?'#c84a1a':'#3a5a8a',roughness:.9});
+  const mkHand=s=>{const h=new THREE.Group();ck.add(h);const b=(w,hh,d,x,y,z,rz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),skin);m.position.set(x,y,z);m.rotation.z=rz;h.add(m);return m};
+    b(.032,.09,.075,s*.034,0,.01);const fing=[];for(let i=0;i<4;i++){const f=b(.058,.019,.022,s*.008,.032-i*.022,-.04);const t=b(.02,.018,.03,-s*.022,.032-i*.022,-.022);fing.push(f,t)}b(.02,.045,.024,-s*.002,.058,-.012,s*.5);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.038,.042,.07,12),sleeve);cuff.rotation.x=Math.PI/2;cuff.position.set(s*.034,0,.075);h.add(cuff);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.034,.044,1,12),sleeve);ck.add(arm);return{h,arm,s,fing,el:V(s*.26,-.66,.12),tgt:null}};
+  const hands=type==='alien'&&P.id==='dart'?[]:[mkHand(-1),mkHand(1)];
+  let lastThr=F.thr,lastGear=F.gear,lastFlaps=F.flaps,thrT=0,reachT=0;const _w=V(),_q2=new THREE.Quaternion(),_up=V(0,1,0);
+  const placeHand=(hd,anc,dt,mode,yr)=>{if(!anc)return;anc.getWorldPosition(_w);ck.worldToLocal(_w);const k=Math.min(1,dt*(mode==='reach'?7:12));hd.h.position.lerp(_w,k);
+    const rx=mode==='thr'?-1.15:mode==='reach'?-.9:0,rz=mode==='grip'?yr:0;hd.h.rotation.x=lerp(hd.h.rotation.x,rx,k);hd.h.rotation.z=lerp(hd.h.rotation.z,rz,k);
+    const wrist=_w.set(hd.s*.034,0,.11).applyEuler(hd.h.rotation).add(hd.h.position);const d=wrist.clone().sub(hd.el),L=d.length();hd.arm.position.copy(hd.el).addScaledVector(d,.5);hd.arm.quaternion.setFromUnitVectors(_up,d.normalize());hd.arm.scale.set(1,L,1)};
+  const handsUpdate=(dt,inp)=>{if(!hands.length)return;ck.updateMatrixWorld(true);if(Math.abs(F.thr-lastThr)>.0015)thrT=.9;lastThr=F.thr;if(F.gear!==lastGear||F.flaps!==lastFlaps)reachT=.8;lastGear=F.gear;lastFlaps=F.flaps;thrT=Math.max(0,thrT-dt);reachT=Math.max(0,reachT-dt);
+    const yr=parts.yokes?parts.yokes[0].rotation.z:parts.wheel?parts.wheel.rotation.z:0;const[L,R]=hands;
+    placeHand(L,H.L,dt,type==='fighter'?'thr':'grip',yr);
+    const rm=reachT>0?'reach':(thrT>0&&type!=='fighter'&&H.T)?'thr':'grip';placeHand(R,rm==='reach'?H.S:rm==='thr'?H.T:H.R||H.T,dt,rm,yr);
+    // trigger finger squeezes when you shoot
+    const f=R.fing[0];f.rotation.x=lerp(f.rotation.x,inp.fire?-.9:0,Math.min(1,dt*20))};
   ck.userData.update=(dt,inp)=>{const live=padLive()&&PAD.wh,ya=live?clamp(-PAD.wh.a,-1.7,1.7):inp.roll*.95,pa=live?clamp(-PAD.wh.p/.5,-1,1):inp.pitch,k=Math.min(1,dt*16);
     if(parts.stick){parts.stick.rotation.x=lerp(parts.stick.rotation.x,pa*.3,k);parts.stick.rotation.z=lerp(parts.stick.rotation.z,live?clamp(ya*.45,-.5,.5):inp.roll*.32,k)}
     if(parts.yokes)for(const y of parts.yokes){y.rotation.z=lerp(y.rotation.z,ya,k);y.position.z=lerp(y.position.z,y.userData.z0+pa*.09,k)}
     if(parts.wheel)parts.wheel.rotation.z=lerp(parts.wheel.rotation.z,live?ya*1.4:(inp.roll+inp.yaw)*1.6,k);
     if(parts.spin)for(const[m,f] of parts.spin)f(m,dt);
-    if(parts.thr)parts.thr.rotation.x=-F.thr*.9+.35;if(parts.thrs)for(const t of parts.thrs)t.rotation.x=-F.thr*.8+.3;
+    if(parts.thr)parts.thr.rotation.x=-F.thr*.9+.35;if(parts.plunger)parts.plunger.position.z=parts.plunger.userData.z0+(1-F.thr)*.08;handsUpdate(dt,inp);if(parts.thrs)for(const t of parts.thrs)t.rotation.x=-F.thr*.8+.3;
     for(const[p,s] of parts.pedals)p.position.z=p.userData.z0-s*inp.yaw*.05;
     if(parts.orbs)parts.orbs.forEach((o,i)=>{const v=i?Math.abs(inp.roll)+Math.abs(inp.pitch):F.thr;o.scale.setScalar(1+v*.6);o.material.opacity=.5+v*.5});
     last+=dt;if(last>1/30&&draw){last=0;draw();for(const c of cvs)c.t.needsUpdate=true}};
@@ -667,6 +693,7 @@ function buildPlane(P,opt={}){const g=new THREE.Group(),props=[],ctrl={ail:[],el
     const duct=new THREE.Mesh(new THREE.TorusGeometry(1.7,.22,10,24),blk);duct.position.set(0,1.9,3.4);g.add(duct);prop(0,1.9,3.4,1.5);for(const s of[-.7,.7]){const r=new THREE.Mesh(new THREE.BoxGeometry(.12,2.6,.9),hull);r.position.set(s,1.9,4.4);g.add(r);ctrl.rud.push([r,1])}}
   const ex=planeExtras(P,g,{pm,pmF,dk,gl,gear,ctrl});const E=EYES[P.id],keepBody=['jet','cargo','jumbo','saucer','dart'].includes(P.id);g.children.forEach(o=>{if(!o.isMesh)return;const gt=o.geometry.type;if(o.material===gl||gt==='TorusGeometry'&&P.id==='bipe')o.userData.body=true;else if(!keepBody&&E&&/Cylinder|Sphere|Cone/.test(gt)&&Math.abs(o.position.x)<.6&&o.position.z>E[2]-6&&o.position.z<E[2]+2.5)o.userData.body=true});g.traverse(o=>{if(o.isMesh&&o.castShadow!==false)o.castShadow=true});return{g,props,ctrl,gear,lights:ex.lights,pilot:ex.pilot,ck:opt.parked?null:buildCockpit(P,g)}}
 // ============================================================= flight state
+let assist=true;try{assist=localStorage.getItem('tailwind-assist')!=='0'}catch(e){}
 let state='menu',P=PLANES[0],plane=null,mission='free',perf=0,camMode=0,score=0,crashT=0,msgTxt='',msgSub='',msgT=0;
 const F={p:V(),v:V(),q:new THREE.Quaternion(),w:V(),thr:0,flaps:0,gear:true,brake:0,ground:false,ab:false,stall:false,gun:0,cat:0,trapped:false,lastVs:0,touch:false};
 let planeIdx=0;try{planeIdx=+localStorage.getItem('tailwind-plane')||0}catch(e){}
@@ -701,12 +728,12 @@ function spawn(){trick=null;if(plane)scene.remove(plane.g);plane=buildPlane(P);s
   mission=mission;F.m=m;F.t=0;camInit=false;padCfg()}
 function padCfg(){padSet({layout:'wheel',style:P.arcade==='hover'?'wheel':'yoke',acc:P.alien?'#7aff9a':P.arcade==='hover'?'#ff8a1a':'#5ad0ff',hint:'',slider:P.tw>0?{id:'thr',label:'THROTTLE',side:'R'}:null,
   holds:[{id:'brake',label:'BRAKES',side:'L',color:'#ff3a1a'}].concat(P.guns?[{id:'fire',label:'FIRE',side:'L',color:'#ffd21a'}]:[]),
-  btns:[{id:'start',label:state==='play'?'RESTART':'FLY'},{id:'gear',label:'GEAR'},{id:'flaps',label:'FLAPS'},{id:'cam',label:'CAMERA'},{id:'menu',label:'MENU'}].concat(P.arcade==='hover'?[]:[{id:'loop',label:'LOOP'},{id:'roll',label:'ROLL'},{id:'spiral',label:'SPIRAL'}])})}
+  btns:[{id:'start',label:state==='play'?'RESTART':'FLY'},{id:'assist',label:assist?'ASSIST ON':'ASSIST OFF'},{id:'gear',label:'GEAR'},{id:'flaps',label:'FLAPS'},{id:'cam',label:'CAMERA'},{id:'menu',label:'MENU'}].concat(P.arcade==='hover'?[]:[{id:'loop',label:'LOOP'},{id:'roll',label:'ROLL'},{id:'spiral',label:'SPIRAL'}])})}
 // ============================================================= controls
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(state!=='play')return;if(e.code==='KeyG')toggleGear();if(e.code==='KeyF')F.flaps=(F.flaps+1)%3;if(e.code==='KeyC')camMode=(camMode+1)%3;if(e.code==='KeyR')spawn();if(e.code==='Digit1')startTrick('loop');if(e.code==='Digit2')startTrick('roll');if(e.code==='Digit3')startTrick('spiral');if(e.code==='Escape')openMenu()});addEventListener('keyup',e=>keys[e.code]=false);
 function toggleGear(){if(F.ground)return;F.gear=!F.gear;beep(F.gear?300:200,.15);say(F.gear?'GEAR DOWN':'GEAR UP','',1)}
 PAD.onLink=()=>{$('pst').textContent='PHONE CONNECTED · hold it like a yoke, tap CENTER, then FLY';$('pst').className='s ok'};
-PAD.onBtn=id=>{if(id==='start'){if(state!=='play')startFlight();else spawn()}if(state!=='play'){return}if(id==='gear')toggleGear();if(id==='flaps'){F.flaps=(F.flaps+1)%3;say('FLAPS '+['UP','HALF','FULL'][F.flaps],'',1)}if(id==='cam')camMode=(camMode+1)%3;if(id==='menu')openMenu();if(id==='loop'||id==='roll'||id==='spiral')startTrick(id);if(id==='cal')say('YOKE CENTERED','',1)};
+PAD.onBtn=id=>{if(id==='assist'){assist=!assist;try{localStorage.setItem('tailwind-assist',assist?'1':'0')}catch(e){}say(assist?'FLIGHT ASSIST ON':'FLIGHT ASSIST OFF',assist?'centre the yoke and the plane levels out':'full manual: the yoke turns the plane',2.5);padCfg();return}if(id==='start'){if(state!=='play')startFlight();else spawn()}if(state!=='play'){return}if(id==='gear')toggleGear();if(id==='flaps'){F.flaps=(F.flaps+1)%3;say('FLAPS '+['UP','HALF','FULL'][F.flaps],'',1)}if(id==='cam')camMode=(camMode+1)%3;if(id==='menu')openMenu();if(id==='loop'||id==='roll'||id==='spiral')startTrick(id);if(id==='cal')say('YOKE CENTERED','',1)};
 let kThr=-1;
 let trick=null;
 function startTrick(k){if(state!=='play'||F.ground||crashT||P.arcade==='hover')return;trick={k,a:0};say(k==='loop'?'LOOP!':k==='roll'?'BARREL ROLL!':'SPIRAL!','',1.5)}
@@ -718,6 +745,9 @@ function inputs(dt){let pitch=0,roll=0,yaw=0,brk=0,fire=0;const live=padLive()&&
   if(P.tw===0)F.thr=0;
   // soft curve so small inputs are gentle
   const cur=v=>Math.sign(v)*Math.pow(Math.abs(v),1.5);let out={pitch:cur(pitch),roll:cur(roll),yaw,brk,fire};
+  // phone assist: tilting the yoke sets how far the nose points up/down and how far you bank; centred = wings level, and it pushes out of stalls
+  if(live&&assist&&!F.ground&&!P.arcade&&!trick&&!(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight)){_e.setFromQuaternion(F.q,'YXZ');const cp=_e.x,cr=_e.z;
+    if(Math.abs(cr)<1.45){let pc=clamp((pitch*.62-cp)*2.6,-1,1);if(F.stall||F.v.length()<P.vs*1.05)pc=Math.min(pc,-.25);out.pitch=pc;out.roll=clamp((roll*1.1-cr)*2.4,-1,1)}else{out.roll=clamp(-cr*1.6,-1,1);out.pitch=0}}
   // a trick in progress flies the plane for you until it has gone all the way around
   if(trick&&dt>0){if(trick.k==='loop'){out.pitch=1;out.roll=0;trick.a+=Math.abs(F.w.x)*dt;F.thr=Math.max(F.thr,.9)}else if(trick.k==='roll'){out.roll=-1;out.pitch=.15;trick.a+=Math.abs(F.w.z)*dt}else{out.roll=-.75;out.pitch=.55;trick.a+=Math.abs(F.w.z)*dt*.5;F.thr=Math.max(F.thr,.9)}
     if(trick.a>=Math.PI*2-.05||F.ground||crashT){if(trick.a>=Math.PI*2-.05){score+=trick.k==='spiral'?400:250;say('NAILED IT! +'+(trick.k==='spiral'?400:250),'',1.5);padBuzz([60,40,60])}trick=null}}
@@ -839,7 +869,7 @@ function step(dt){perf+=dt;msgT=Math.max(0,msgT-dt);
     if(state==='menu'){cam.up.set(0,1,0);const a=perf*.08;cam.position.set(F.p.x+Math.cos(a)*P.len*2.2,F.p.y+P.len*.6,F.p.z+Math.sin(a)*P.len*2.2);cam.lookAt(F.p)}
     else if(camMode===0){const c=P.cam;if(!camInit){camQ.copy(F.q);camPos.copy(_a.set(0,c[1],c[2]).applyQuaternion(F.q).add(F.p));camInit=true}camQ.slerp(F.q,Math.min(1,dt*(P.fast?7:5)));const want=_a.set(0,c[1],c[2]).applyQuaternion(camQ).add(F.p);
       const gy=Math.max(hAt(want.x,want.z),0)+2;if(want.y<gy)want.y=gy;camPos.lerp(want,Math.min(1,dt*12));cam.position.copy(camPos);cam.up.set(0,1,0).applyQuaternion(camQ);camLook.copy(F.p).addScaledVector(_c.set(0,0,-1).applyQuaternion(camQ),P.len*1.5);cam.lookAt(camLook);cam.fov=65+clamp(F.v.length()/P.vmax,0,1)*12}
-    else if(camMode===1){const eye=EYES[P.id];const sink=clamp((gLoad-1)*.012,-.05,.09);cam.position.copy(_a.set(eye[0],eye[1]-sink,eye[2]).applyQuaternion(F.q).add(F.p));cam.quaternion.copy(F.q);cam.up.set(0,1,0);fpFov=lerp(fpFov,clamp(72+(gLoad-1)*7,42,125),Math.min(1,dt*6));cam.fov=fpFov}
+    else if(camMode===1){const eye=EYES[P.id];const sink=clamp((gLoad-1)*.012,-.05,.09);cam.position.copy(_a.set(eye[0],eye[1]-sink,eye[2]).applyQuaternion(F.q).add(F.p));cam.quaternion.copy(F.q);cam.up.set(0,1,0);fpFov=lerp(fpFov,clamp(72+(gLoad-1)*(gLoad>1?5.5:2.2),60,112),Math.min(1,dt*6));cam.fov=fpFov}
     else{const a=perf*.25;cam.position.set(F.p.x+Math.cos(a)*P.len*1.8,F.p.y+P.len*.4,F.p.z+Math.sin(a)*P.len*1.8);cam.up.set(0,1,0);cam.lookAt(F.p);cam.fov=55}
     cam.near=camMode===1&&state==='play'?.05:.3;cam.updateProjectionMatrix()}
   sun.position.copy(F.p).addScaledVector(sunDir,300);sun.target.position.copy(F.p);sky.position.copy(cam.position);
