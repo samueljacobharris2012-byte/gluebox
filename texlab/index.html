@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Texture Lab</title>
+<meta name="claude:search" content="Texture Lab: realistic 3D surfaces made entirely in code (brick wall, cobblestones, wood planks, rusted metal, slate tiles, tree bark, concrete, leather, hammered copper, sand ripples) with real displacement, normal, roughness, metal and ambient occlusion maps, lit by a low golden hour sun with self-shadowing. Orbit and zoom right up to the surface, move the sun, change depth and tiling, view the raw maps.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, photographic; the surfaces are the show
+   IDEA: a lighting booth for materials at golden hour
+   PICTURE: an old brick wall glowing orange in raking evening sun, every chip casting a tiny shadow
+   COLOUR and TYPE: warm dusk #1a1410 panels, amber accent #ffb35a, cream text #f4ead8; Inter
+   LAYOUT: full-screen 3D, slim glass panel on the left, map strip bottom-right */
+html,body{margin:0;height:100%;overflow:hidden;background:#120e0b;font:13px Inter,system-ui,sans-serif;color:#f4ead8}
+canvas#c{display:block;width:100vw;height:100vh;touch-action:none}
+#ui{position:fixed;left:14px;top:14px;bottom:14px;width:262px;background:rgba(26,20,16,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,220,170,.12);border-radius:14px;padding:16px;overflow:auto;box-sizing:border-box}
+h1{margin:0 0 2px;font-size:19px;font-weight:800;letter-spacing:-.3px}.sub{color:#b8a890;font-size:12px;margin-bottom:12px}
+.lab{font-size:10.5px;letter-spacing:1.4px;color:#c8a878;margin:14px 0 7px;font-weight:600}
+.mats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.mat{border:2px solid transparent;border-radius:9px;background:#2a2018;padding:0;overflow:hidden;cursor:pointer;color:#f4ead8;text-align:left}.mat.on{border-color:#ffb35a}
+.mat img{display:block;width:100%;height:56px;object-fit:cover}.mat span{display:block;padding:4px 7px 5px;font-size:11.5px;font-weight:600}
+.row{display:flex;gap:5px;flex-wrap:wrap}.b{border:1px solid rgba(255,220,170,.18);background:#2a2018;color:#f4ead8;border-radius:7px;padding:6px 9px;font:600 12px Inter;cursor:pointer}.b.on{background:#ffb35a;color:#1a1410;border-color:#ffb35a}
+.sl{display:grid;grid-template-columns:76px 1fr 34px;align-items:center;gap:6px;margin:6px 0;font-size:12px}.sl input{accent-color:#ffb35a;width:100%}.sl b{font-weight:600;text-align:right;color:#c8a878;font-size:11px}
+#maps{position:fixed;right:14px;bottom:14px;display:none;gap:8px;background:rgba(26,20,16,.72);backdrop-filter:blur(14px);padding:10px;border-radius:12px;border:1px solid rgba(255,220,170,.12)}#maps div{text-align:center;font-size:10.5px;color:#c8a878}#maps canvas{width:118px;height:118px;border-radius:6px;display:block;margin-bottom:4px}
+#busy{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font-weight:800;font-size:15px;letter-spacing:2px;color:#ffd8a0;text-shadow:0 2px 14px #000;opacity:0;transition:opacity .2s}
+#hint{position:fixed;right:16px;top:14px;color:#c8b8a0;font-size:12px;text-shadow:0 1px 4px #000;text-align:right;line-height:1.6}
+</style></head><body>
+<canvas id="c"></canvas><div id="busy">CARVING THE SURFACE...</div>
+<div id="ui"><h1>Texture Lab</h1><div class="sub">Every surface is generated in code: height, bumps, shine, metal and crevice shadow.</div>
+ <div class="lab">MATERIAL</div><div class="mats" id="mats"></div>
+ <div class="lab">SHAPE</div><div class="row" id="shapes"></div>
+ <div class="lab">LIGHT</div>
+ <div class="sl">Sun height<input type="range" id="sunH" min="1.5" max="40" step=".5" value="9"><b id="sunHv"></b></div>
+ <div class="sl">Sun angle<input type="range" id="sunA" min="0" max="360" step="1" value="62"><b id="sunAv"></b></div>
+ <div class="sl">Exposure<input type="range" id="exp" min=".4" max="2" step=".05" value="1.05"><b id="expv"></b></div>
+ <div class="lab">SURFACE</div>
+ <div class="sl">Depth<input type="range" id="dep" min="0" max="2.5" step=".05" value="1"><b id="depv"></b></div>
+ <div class="sl">Bumps<input type="range" id="bmp" min="0" max="2.5" step=".05" value="1"><b id="bmpv"></b></div>
+ <div class="sl">Tiling<input type="range" id="til" min="1" max="4" step="1" value="1"><b id="tilv"></b></div>
+ <div class="row" style="margin-top:10px"><button class="b" id="bMaps">Show maps</button><button class="b" id="bHQ">High detail</button><button class="b" id="bSpin">Turn</button></div>
+</div>
+<div id="hint">drag to look around · scroll or pinch to get close<br>right-drag or two fingers to slide</div>
+<div id="maps"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+// ======================================================== tileable noise
+function hash(i,j,s){let h=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(s,1442695041))|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return(h>>>0)/4294967296}
+const md=(k,P)=>((k%P)+P)%P;
+function vn(x,y,P,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash(md(xi,P),md(yi,P),s),b=hash(md(xi+1,P),md(yi,P),s),c=hash(md(xi,P),md(yi+1,P),s),d=hash(md(xi+1,P),md(yi+1,P),s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+// u,v in 0..1 ; F = cells across (integer) so it tiles
+function fbm(u,v,F,oct=5,s=0,Fy){Fy=Fy||F;let t=0,a=.5,n=0,fx=F,fy=Fy;for(let o=0;o<oct;o++){t+=a*vn(u*fx,v*fy,fx,s+o*31)*1;n+=a;a*=.5;fx*=2;fy*=2}return t/n}
+// note: vn uses one period for both axes, so stretched noise uses equal F,Fy unless they are equal multiples; we keep F==Fy where tiling matters
+function fbm2(u,v,Fx,Fy,oct=5,s=0){let t=0,a=.5,n=0;for(let o=0;o<oct;o++){const m=1<<o;t+=a*vn2(u*Fx*m,v*Fy*m,Fx*m,Fy*m,s+o*31);n+=a;a*=.5}return t/n}
+function vn2(x,y,Px,Py,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash(md(xi,Px),md(yi,Py),s),b=hash(md(xi+1,Px),md(yi,Py),s),c=hash(md(xi,Px),md(yi+1,Py),s),d=hash(md(xi+1,Px),md(yi+1,Py),s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const ridge=(u,v,Fx,Fy,o,s)=>1-Math.abs(fbm2(u,v,Fx,Fy,o,s)*2-1);
+function worley(u,v,Gx,Gy,s){Gy=Gy||Gx;const x=u*Gx,y=v*Gy,xi=Math.floor(x),yi=Math.floor(y);let f1=9,f2=9,id=0,cx1=0,cy1=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const cx=xi+di,cy=yi+dj,wx=md(cx,Gx),wy=md(cy,Gy);const px=cx+.15+.7*hash(wx,wy,s),py=cy+.15+.7*hash(wx,wy,s+7);const d=Math.hypot(px-x,py-y);if(d<f1){f2=f1;f1=d;id=wx*997+wy;cx1=px-x;cy1=py-y}else if(d<f2)f2=d}return[f1,f2,id]}
+const frac=x=>x-Math.floor(x);
+// ======================================================== the materials: each pixel returns height, colour, roughness, metal
+// col is 0..1 rgb (sRGB-ish); h 0..1
+const MATS=[
+ {id:'brick',name:'Old brick',depth:.035,bump:3.2,gen(u,v,o){const R=9,C=4;const row=Math.floor(v*R),fy=frac(v*R),bx=u*C+(row%2)*.5,col=Math.floor(bx),fx=frac(bx);const id=md(col,C)*31+row;
+   const dx=Math.min(fx,1-fx)/C,dy=Math.min(fy,1-fy)/R,d=Math.min(dx,dy);const chip=fbm(u,v,24,4,5);const m=.011+chip*.006;
+   if(d<m){const g=fbm(u,v,96,3,2);o.h=.08+g*.1;const c=.48+g*.12;o.r=c;o.g=c*.96;o.b=c*.9;o.ro=.96;return}
+   const bev=sst(m,m+.012,d),n=fbm(u,v,48,5,1),pit=worley(u,v,40,40,3)[0],pm=fbm(u,v,12,3,44)>.55;let h=.55+bev*.35+n*.12-(pm&&pit<.07?.14*(1-pit/.07):0);if(chip>.66&&d<m+.025)h-=(chip-.66)*2.2*(1-d/(m+.025));o.h=clamp(h,.05,1);
+   const k=hash(id,1,9),bright=.75+hash(id,2,9)*.4,soot=sst(.55,.8,fbm(u,v,4,3,8))*.45;const PAL=[[.42,.17,.11],[.5,.22,.13],[.36,.16,.11],[.55,.3,.19],[.3,.14,.1],[.46,.24,.16]],pc=PAL[Math.floor(k*PAL.length)],sh=bright*(.82+n*.32)*(1-soot);o.r=pc[0]*sh;o.g=pc[1]*sh;o.b=pc[2]*sh;o.ro=.82+n*.12}},
+ {id:'cobble',name:'Cobblestones',depth:.035,bump:2.6,floor:1,gen(u,v,o){const[f1,f2,id]=worley(u,v,7,7,11);const e=f2-f1,n=fbm(u,v,40,5,3);
+   if(e<.07){const g=fbm(u,v,64,4,6),moss=sst(.45,.7,fbm(u,v,10,4,12));o.h=.05+g*.12;o.r=lerp(.24,.2,moss)*(.7+g*.5);o.g=lerp(.19,.32,moss)*(.7+g*.5);o.b=lerp(.14,.1,moss)*(.7+g*.5);o.ro=.97;return}
+   const dome=Math.pow(sst(.07,.42,e),.55);o.h=.15+dome*(.72+hash(id,3,1)*.15)+n*.1;const k=hash(id,4,1),t=hash(id,5,1);const base=.22+k*.26;o.r=base*(1+t*.22)*(.8+n*.4);o.g=base*(.98+t*.06)*(.8+n*.4);o.b=base*(1.02-t*.16)*(.8+n*.4);o.ro=lerp(.92,.55,dome)+n*.08}},
+ {id:'wood',name:'Wood planks',depth:.012,bump:2.2,floor:1,gen(u,v,o){const P=5,p=Math.floor(u*P),fu=frac(u*P),k=hash(p,1,4),endV=hash(p,2,4),fv=frac(v+endV);const gap=Math.min(fu,1-fu)/P;const endGap=Math.min(fv,1-fv);
+   if(gap<.0035||endGap<.003){o.h=.02;o.r=.08;o.g=.05;o.b=.03;o.ro=.95;return}
+   const grain=fbm2(u+k,v,P*24,3,4,p),ring=frac((fu*3+fbm2(u,v,P*2,2,3,p+9)*2.5+k*7)*2.2),stripe=Math.pow(Math.abs(ring*2-1),3);
+   const knot=worley(u,v,P,3,p+40)[0];const kn=knot<.12?1-knot/.12:0;const wear=fbm(u,v,8,4,22);
+   o.h=.75+grain*.12-stripe*.1-kn*.15+sst(0,.012,Math.min(gap,endGap))*.12-(endGap<.03&&Math.abs(fu-.5)>.28&&Math.hypot((Math.abs(fu-.5)-.36)*5,endGap*80-1.3)<.35?.5:0);
+   const c=.62+k*.25-stripe*.22-kn*.3;o.r=c*.75*(.9+grain*.2);o.g=c*.48*(.9+grain*.2);o.b=c*.28*(.9+grain*.2);o.ro=.5+stripe*.2+wear*.15}},
+ {id:'rust',name:'Rusted steel',depth:.01,bump:2.8,gen(u,v,o){const S=2,fx=frac(u*S),fy=frac(v*S),ex=Math.min(fx,1-fx)/S,ey=Math.min(fy,1-fy)/S,d=Math.min(ex,ey);
+   const rust=sst(.45,.62,fbm(u,v,6,5,17)+fbm(u,v,30,3,3)*.15),flake=fbm(u,v,80,4,9),pit=worley(u,v,90,90,2)[0];
+   let riv=0;for(const[e,t] of[[ex,v],[ey,u]]){const off=Math.abs(e-.022);if(off<.01){const along=frac(t*24);const dd=Math.hypot(off,(along-.5)/24);if(dd<.0072)riv=Math.max(riv,Math.sqrt(1-(dd/.0072)**2))}}
+   o.h=clamp(.6-(d<.004?(.004-d)/.004*.4:0)+riv*.3+rust*(.03+flake*.07)-(pit<.1?(1-pit/.1)*.08*rust:0),0,1);
+   const r=riv>0?rust*.5:rust;const st=.5+flake*.1;o.r=lerp(st,.34+flake*.16,r);o.g=lerp(st*1.01,.15+flake*.07,r);o.b=lerp(st*1.04,.07+flake*.03,r);o.ro=lerp(.42+flake*.15,.9,r);o.me=r>.5?0:1-r*1.6}},
+ {id:'slate',name:'Slate tiles',depth:.03,bump:2.4,floor:1,gen(u,v,o){const C=3,R=4,row=Math.floor(v*R),bx=u*C+(row%2)*.5,col=Math.floor(bx),fx=frac(bx),fy=frac(v*R),id=md(col,C)*17+row;
+   const d=Math.min(Math.min(fx,1-fx)/C,Math.min(fy,1-fy)/R);if(d<.006){o.h=.03;o.r=.12;o.g=.12;o.b=.13;o.ro=.95;return}
+   const tilt=(hash(id,1,2)-.5)*fx*.25+(hash(id,2,2)-.5)*fy*.25;const lay=Math.floor(fbm(u,v,10,4,id)*6)/6;const crack=worley(u,v,14,14,id)[1]-worley(u,v,14,14,id)[0];const cr=crack<.02&&fbm(u,v,8,3,id+5)>.55;
+   o.h=clamp(.55+tilt+lay*.25+sst(.006,.02,d)*.1-(cr?.25:0),0,1);const k=hash(id,3,2),g=fbm(u,v,64,4,8);const c=.2+k*.1+lay*.08;o.r=c*(.9+g*.2);o.g=c*(.95+g*.2);o.b=c*(1.08+g*.2);o.ro=.55+g*.25-lay*.1}},
+ {id:'bark',name:'Tree bark',depth:.05,bump:3,gen(u,v,o){const r=ridge(u,v,10,3,5,4),r2=ridge(u,v,26,7,4,9),liv=sst(.55,.75,fbm(u,v,6,4,30));const h=Math.pow(r,1.6)*.75+r2*.2+fbm(u,v,80,3,2)*.05;o.h=h;
+   const c=.13+h*.2;o.r=lerp(c*1.1,.55,liv*.6);o.g=lerp(c*.82,.58,liv*.6);o.b=lerp(c*.6,.45,liv*.6);o.ro=.88}},
+ {id:'concrete',name:'Concrete',depth:.008,bump:2,floor:1,gen(u,v,o){const n=fbm(u,v,8,5,4),g=fbm(u,v,120,3,1),[p1]=worley(u,v,120,120,8),[c1,c2]=worley(u,v,3,3,21);const crack=c2-c1<.012&&fbm(u,v,6,3,40)>.5;
+   o.h=clamp(.6+n*.15+g*.05-(p1<.12?(1-p1/.12)*.25:0)-(crack?.4:0),0,1);const st=sst(.5,.75,fbm(u,v,5,4,33));const c=.58+n*.12+g*.06-st*.15;o.r=c;o.g=c*.98;o.b=c*.94;o.ro=.85+g*.1}},
+ {id:'leather',name:'Leather',depth:.004,bump:2.2,gen(u,v,o){const[f1,f2]=worley(u,v,46,46,3),e=f2-f1;const w=fbm(u,v,6,4,2);o.h=sst(0,.2,e)*.7+w*.3;const c=.32+w*.12+e*.15;o.r=c*1.25;o.g=c*.62;o.b=c*.32;o.ro=.5+(1-e)*.2}},
+ {id:'copper',name:'Hammered copper',depth:.008,bump:2,gen(u,v,o){const[f1,,id]=worley(u,v,16,16,5);const dent=Math.min(1,f1*f1*2.6);const pat=sst(.55,.75,fbm(u,v,6,5,8));
+   o.h=dent*.8+fbm(u,v,64,3,1)*.06+pat*.08;const sh=.75+hash(id,1,1)*.2;o.r=lerp(.95*sh,.3,pat);o.g=lerp(.52*sh,.62,pat);o.b=lerp(.32*sh,.52,pat);o.ro=lerp(.22+dent*.15,.85,pat);o.me=1-pat}},
+ {id:'sand',name:'Sand ripples',depth:.02,bump:2.4,floor:1,gen(u,v,o){const warp=fbm(u,v,4,4,6)*2.5,rip=Math.sin((v*18+warp)*Math.PI*2)*.5+.5,rip2=Math.pow(rip,1.6);const g=fbm(u,v,200,2,3);
+   o.h=rip2*.7+fbm(u,v,3,4,2)*.3+g*.03;const c=.78+g*.1-(1-rip)*.08;o.r=c;o.g=c*.82;o.b=c*.6;o.ro=.95}}];
+// ======================================================== bake the maps
+let RES=1024;const texCache={};
+function bake(M,N){const H=new Float32Array(N*N),ALB=new Uint8ClampedArray(N*N*4),RM=new Uint8ClampedArray(N*N*4);const o={};
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){o.h=.5;o.r=o.g=o.b=.5;o.ro=.8;o.me=0;M.gen((x+.5)/N,(y+.5)/N,o);const i=y*N+x;H[i]=o.h;ALB[i*4]=Math.pow(clamp(o.r,0,1),1/1.05)*255;ALB[i*4+1]=Math.pow(clamp(o.g,0,1),1/1.05)*255;ALB[i*4+2]=Math.pow(clamp(o.b,0,1),1/1.05)*255;ALB[i*4+3]=255;RM[i*4+1]=clamp(o.ro,0,1)*255;RM[i*4+2]=clamp(o.me||0,0,1)*255;RM[i*4+3]=255}
+  // crevice shadow (ambient occlusion): how far a pixel sits below its blurred surroundings
+  const blur=boxBlur(H,N,Math.round(N/96)),AO=new Uint8ClampedArray(N*N*4),HT=new Uint8ClampedArray(N*N*4),NM=new Uint8ClampedArray(N*N*4);
+  for(let i=0;i<N*N;i++){const ao=clamp(1-(blur[i]-H[i])*4.5,.25,1);AO[i*4]=AO[i*4+1]=AO[i*4+2]=ao*255;AO[i*4+3]=255;HT[i*4]=HT[i*4+1]=HT[i*4+2]=H[i]*255;HT[i*4+3]=255}
+  const mk=(data,enc)=>{const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(data,N,N),0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=R.capabilities.getMaxAnisotropy();if(enc)t.encoding=THREE.sRGBEncoding;t.userData={canvas:c};return t};
+  return{H,N,albedo:mk(ALB,1),rm:mk(RM),ao:mk(AO),height:mk(HT),nmData:NM,normal:null}}
+function boxBlur(src,N,r){const a=new Float32Array(N*N),b=new Float32Array(N*N);for(let y=0;y<N;y++){let s=0;for(let k=-r;k<=r;k++)s+=src[y*N+md(k,N)];for(let x=0;x<N;x++){a[y*N+x]=s/(2*r+1);s+=src[y*N+md(x+r+1,N)]-src[y*N+md(x-r,N)]}}
+  for(let x=0;x<N;x++){let s=0;for(let k=-r;k<=r;k++)s+=a[md(k,N)*N+x];for(let y=0;y<N;y++){b[y*N+x]=s/(2*r+1);s+=a[md(y+r+1,N)*N+x]-a[md(y-r,N)*N+x]}}return b}
+// normal map from the height, so the light picks up every small bump
+function makeNormal(T,strength){const{H,N}=T,D=T.nmData,k=strength*N/256;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const l=H[y*N+md(x-1,N)],r=H[y*N+md(x+1,N)],u=H[md(y-1,N)*N+x],d=H[md(y+1,N)*N+x];let nx=(l-r)*k,ny=(d-u)*k,nz=1;const L=Math.hypot(nx,ny,nz);const i=(y*N+x)*4;D[i]=(nx/L*.5+.5)*255;D[i+1]=(ny/L*.5+.5)*255;D[i+2]=(nz/L*.5+.5)*255;D[i+3]=255}
+  if(!T.normal){const c=document.createElement('canvas');c.width=c.height=N;T.normal=new THREE.CanvasTexture(c);T.normal.wrapS=T.normal.wrapT=THREE.RepeatWrapping;T.normal.anisotropy=R.capabilities.getMaxAnisotropy();T.normal.userData={canvas:c}}
+  T.normal.userData.canvas.getContext('2d').putImageData(new ImageData(D,N,N),0,0);T.normal.needsUpdate=true}
+// ======================================================== renderer, golden hour sky, sun
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.physicallyCorrectLights=true;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.005,400);const pmrem=new THREE.PMREMGenerator(R);
+const skyC=document.createElement('canvas');skyC.width=1024;skyC.height=512;const skyT=new THREE.CanvasTexture(skyC);skyT.encoding=THREE.sRGBEncoding;skyT.mapping=THREE.EquirectangularReflectionMapping;
+const sky=new THREE.Mesh(new THREE.SphereGeometry(200,48,24),new THREE.MeshBasicMaterial({map:skyT,side:THREE.BackSide,fog:false,toneMapped:true}));sky.scale.x=-1;scene.add(sky);
+const sun=new THREE.DirectionalLight('#ffb36a',4);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00008;sun.shadow.normalBias=.002;Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.5,far:30});scene.add(sun,sun.target);
+const hemi=new THREE.HemisphereLight('#9ab8e8','#4a3020',.35);scene.add(hemi);
+let envRT=null;
+function sunDir(){const e=+$('sunH').value*Math.PI/180,a=+$('sunA').value*Math.PI/180;return new THREE.Vector3(Math.cos(e)*Math.sin(a),Math.sin(e),Math.cos(e)*Math.cos(a))}
+function paintSky(){const g=skyC.getContext('2d'),W=1024,H=512,el=+$('sunH').value,t=clamp((el-1.5)/38,0,1);
+  const gr=g.createLinearGradient(0,0,0,H/2);gr.addColorStop(0,`rgb(${lerp(40,60,t)|0},${lerp(60,110,t)|0},${lerp(110,170,t)|0})`);gr.addColorStop(.55,`rgb(${lerp(150,140,t)|0},${lerp(150,180,t)|0},${lerp(170,215,t)|0})`);gr.addColorStop(.86,`rgb(255,${lerp(170,215,t)|0},${lerp(110,175,t)|0})`);gr.addColorStop(1,`rgb(255,${lerp(150,220,t)|0},${lerp(90,180,t)|0})`);g.fillStyle=gr;g.fillRect(0,0,W,H/2);
+  const gg=g.createLinearGradient(0,H/2,0,H);gg.addColorStop(0,`rgb(255,${lerp(175,210,t)|0},${lerp(125,175,t)|0})`);gg.addColorStop(.25,'#8a6a50');gg.addColorStop(1,'#3a2a1e');g.fillStyle=gg;g.fillRect(0,H/2,W,H/2);
+  const a=+$('sunA').value,sx=((-a/360+.75)%1+1)%1*W,sy=H/2-el/90*H/2;for(const ox of[sx,sx-W,sx+W]){let rg=g.createRadialGradient(ox,sy,0,ox,sy,W*.28);rg.addColorStop(0,'rgba(255,220,150,.95)');rg.addColorStop(.06,'rgba(255,190,110,.6)');rg.addColorStop(1,'rgba(255,150,80,0)');g.fillStyle=rg;g.fillRect(0,0,W,H);rg=g.createRadialGradient(ox,sy,0,ox,sy,14);rg.addColorStop(0,'#fffbe8');rg.addColorStop(1,'rgba(255,240,200,0)');g.fillStyle=rg;g.fillRect(ox-20,sy-20,40,40)}
+  // thin clouds catching the light
+  for(let i=0;i<26;i++){const cx=(i*137.7%W),cy=H*.18+(i*53%60)+i%4*14,w=120+i*31%160;const cg=g.createRadialGradient(cx,cy,0,cx,cy,w);cg.addColorStop(0,`rgba(255,${190+t*40|0},${150+t*60|0},.22)`);cg.addColorStop(1,'rgba(255,200,160,0)');g.save();g.translate(cx,cy);g.scale(1,.18);g.translate(-cx,-cy);g.fillStyle=cg;g.fillRect(cx-w,cy-w,w*2,w*2);g.restore()}
+  skyT.needsUpdate=true;if(envRT)envRT.dispose();envRT=pmrem.fromEquirectangular(skyT);scene.environment=envRT.texture;
+  scene.fog=new THREE.Fog(new THREE.Color(`rgb(255,${lerp(175,210,t)|0},${lerp(125,175,t)|0})`).convertSRGBToLinear(),12,85)}
+function placeSun(){const d=sunDir(),el=+$('sunH').value,t=clamp((el-1.5)/38,0,1);sun.position.copy(d).multiplyScalar(12).add(target);sun.target.position.copy(target);sun.color.set(new THREE.Color().setHSL(lerp(.065,.11,t),1,lerp(.62,.82,t)));sun.intensity=lerp(3.2,4.6,t)*sst(.5,4,el);
+  hemi.intensity=lerp(.25,.5,t);ground.material.color.setHSL(.07,.3,lerp(.42,.55,t))}
+// ground: warm dirt with a few stones so shadows have somewhere to land
+const ground=new THREE.Mesh(new THREE.CircleGeometry(160,64),new THREE.MeshStandardMaterial({color:'#5a4230',roughness:.95}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+{const gc=document.createElement('canvas');gc.width=gc.height=512;const g=gc.getContext('2d');g.fillStyle='#8a7058';g.fillRect(0,0,512,512);for(let i=0;i<9000;i++){const v=110+Math.random()*90|0;g.fillStyle=`rgba(${v},${v*.82|0},${v*.62|0},.5)`;g.fillRect(Math.random()*512,Math.random()*512,2,2)}const t=new THREE.CanvasTexture(gc);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(160,160);t.encoding=THREE.sRGBEncoding;ground.material.map=t}
+// ======================================================== the specimen
+const target=new THREE.Vector3(0,1,0);let back=null,mesh=null,shapeId='wall',cur=MATS[0],T=null,spin=false;
+const SHAPES={wall:{name:'Wall'},floor:{name:'Floor'},sphere:{name:'Sphere'},pillar:{name:'Pillar'},boulder:{name:'Rock'}};
+function geomFor(s){const hq=RES>1024;if(s==='wall'){const g=new THREE.PlaneGeometry(2,2,hq?900:620,hq?900:620);return g}if(s==='floor'){const g=new THREE.PlaneGeometry(2.4,2.4,hq?900:620,hq?900:620);g.rotateX(-Math.PI/2);return g}
+  if(s==='sphere')return new THREE.SphereGeometry(.85,hq?640:420,hq?320:210);if(s==='pillar')return new THREE.CylinderGeometry(.45,.5,2,hq?520:360,hq?440:300,true);
+  const g=new THREE.IcosahedronGeometry(.8,hq?7:6);const p=g.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=v.clone().normalize();const k=1+.18*Math.sin(n.x*3+1)*Math.cos(n.z*2.4)+.1*Math.sin(n.y*5+n.x*2);v.copy(n).multiplyScalar(.8*k);v.y*=.75;p.setXYZ(i,v.x,v.y,v.z)}
+  // sphere-style uv so the texture wraps the rock
+  const uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();uv[i*2]=Math.atan2(v.x,v.z)/(2*Math.PI)+.5;uv[i*2+1]=Math.acos(clamp(v.y,-1,1))/Math.PI}g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();return g}
+function build(){if(mesh){scene.remove(mesh);mesh.geometry.dispose()}const g=geomFor(shapeId);g.setAttribute('uv2',g.attributes.uv);
+  const m=new THREE.MeshStandardMaterial({map:T.albedo,normalMap:T.normal,roughnessMap:T.rm,metalnessMap:T.rm,roughness:1,metalness:1,aoMap:T.ao,aoMapIntensity:1,displacementMap:T.height,envMapIntensity:1});
+  mesh=new THREE.Mesh(g,m);mesh.castShadow=mesh.receiveShadow=true;
+  if(shapeId==='wall')mesh.position.set(0,1.05,0);if(shapeId==='floor')mesh.position.set(0,.02,0);if(shapeId==='sphere')mesh.position.set(0,.9,0);if(shapeId==='pillar')mesh.position.set(0,1,0);if(shapeId==='boulder')mesh.position.set(0,.55,0);
+  if(back){scene.remove(back);back=null}if(shapeId==='wall'){back=new THREE.Mesh(new THREE.BoxGeometry(2,2,.24),new THREE.MeshStandardMaterial({map:T.albedo,roughness:.9}));back.position.set(0,1.05,-.125);back.castShadow=back.receiveShadow=true;scene.add(back)}
+  target.set(0,shapeId==='floor'?.05:mesh.position.y,0);scene.add(mesh);applySurface();placeSun()}
+function applySurface(){if(!mesh)return;const til=+$('til').value,dep=+$('dep').value,sizeScale=shapeId==='sphere'||shapeId==='boulder'?.8:1;const m=mesh.material;
+  for(const t of[T.albedo,T.normal,T.rm,T.ao,T.height]){t.repeat.set(til*(shapeId==='pillar'?2:shapeId==='sphere'||shapeId==='boulder'?2:1),til*(shapeId==='pillar'?2:1))}
+  m.displacementScale=cur.depth*dep*sizeScale/Math.sqrt(til);m.displacementBias=-m.displacementScale*.5;m.normalScale.set(1,1);m.needsUpdate=true}
+let normalStrength=0;
+function selectMat(M){cur=M;document.querySelectorAll('.mat').forEach(b=>b.classList.toggle('on',b.dataset.id===M.id));$('busy').style.opacity=1;
+  setTimeout(()=>{const key=M.id+RES;T=texCache[key]||(texCache[key]=bake(M,RES));normalStrength=-1;updNormal();if(M.floor&&shapeId==='wall'){}build();drawMaps();$('busy').style.opacity=0},30)}
+function updNormal(){const s=cur.bump*+$('bmp').value;if(Math.abs(s-normalStrength)<.001)return;normalStrength=s;makeNormal(T,s);drawMaps()}
+// ======================================================== UI
+for(const M of MATS){const b=document.createElement('button');b.className='mat';b.dataset.id=M.id;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),im=g.createImageData(64,64),o={};
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){o.r=o.g=o.b=.5;M.gen(x/64,y/64,o);const i=(y*64+x)*4;const sh=.75+o.h*.35;im.data[i]=clamp(o.r*sh,0,1)*255;im.data[i+1]=clamp(o.g*sh,0,1)*255;im.data[i+2]=clamp(o.b*sh,0,1)*255;im.data[i+3]=255}g.putImageData(im,0,0);
+  b.innerHTML=`<img src="${c.toDataURL()}"><span>${M.name}</span>`;b.onclick=()=>selectMat(M);$('mats').appendChild(b)}
+for(const[k,s] of Object.entries(SHAPES)){const b=document.createElement('button');b.className='b';b.textContent=s.name;b.dataset.k=k;b.onclick=()=>{shapeId=k;document.querySelectorAll('#shapes .b').forEach(x=>x.classList.toggle('on',x.dataset.k===k));if(T)build();orbit.td=k==='floor'?2.6:3.4;orbit.tp=k==='floor'?.7:.18};$('shapes').appendChild(b)}
+document.querySelector('#shapes .b').classList.add('on');
+const lab=()=>{$('sunHv').textContent=$('sunH').value+'°';$('sunAv').textContent=$('sunA').value+'°';$('expv').textContent=(+$('exp').value).toFixed(2);$('depv').textContent=(+$('dep').value).toFixed(2);$('bmpv').textContent=(+$('bmp').value).toFixed(2);$('tilv').textContent=$('til').value+'x'};lab();
+let skyTimer=null;for(const id of['sunH','sunA'])$(id).addEventListener('input',()=>{lab();placeSun();clearTimeout(skyTimer);skyTimer=setTimeout(paintSky,60)});
+$('exp').addEventListener('input',()=>{lab();R.toneMappingExposure=+$('exp').value});
+$('dep').addEventListener('input',()=>{lab();applySurface()});$('til').addEventListener('input',()=>{lab();applySurface()});
+let nTimer=null;$('bmp').addEventListener('input',()=>{lab();clearTimeout(nTimer);nTimer=setTimeout(updNormal,80)});
+$('bMaps').onclick=e=>{const on=$('maps').style.display!=='flex';$('maps').style.display=on?'flex':'none';e.target.classList.toggle('on',on);drawMaps()};
+$('bHQ').onclick=e=>{RES=RES>1024?1024:2048;e.target.classList.toggle('on',RES>1024);selectMat(cur)};
+$('bSpin').onclick=e=>{spin=!spin;e.target.classList.toggle('on',spin)};
+function drawMaps(){if($('maps').style.display!=='flex'||!T)return;$('maps').innerHTML='';for(const[n,t] of[['Colour',T.albedo],['Bumps',T.normal],['Height',T.height],['Shine',T.rm],['Crevices',T.ao]]){const d=document.createElement('div');const c=document.createElement('canvas');c.width=c.height=236;const g=c.getContext('2d');
+    if(n==='Shine'){const src=t.userData.canvas,tmp=src.getContext('2d').getImageData(0,0,src.width,src.height);const o=new ImageData(src.width,src.height);for(let i=0;i<tmp.data.length;i+=4){o.data[i]=o.data[i+1]=o.data[i+2]=255-tmp.data[i+1];o.data[i+3]=255}const tc=document.createElement('canvas');tc.width=src.width;tc.height=src.height;tc.getContext('2d').putImageData(o,0,0);g.drawImage(tc,0,0,236,236)}else g.drawImage(t.userData.canvas,0,0,236,236);d.append(c,n);$('maps').appendChild(d)}}
+// ======================================================== camera: orbit, zoom right up to the surface, slide
+const orbit={t:.55,p:.18,d:3.4,tt:.55,tp:.18,td:3.4};
+const cv=$('c');const ptrs=new Map();let lastPinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey})});
+cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);lastPinch=0});cv.addEventListener('pointercancel',e=>ptrs.delete(e.pointerId));
+cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];const dd=Math.hypot(a.x-b.x,a.y-b.y);if(lastPinch)orbit.td=clamp(orbit.td*lastPinch/dd,.12,12);lastPinch=dd;pan(dx/2,dy/2);return}
+  if(p.b===2||p.sh)pan(dx,dy);else{orbit.tt-=dx*.006;orbit.tp=clamp(orbit.tp+dy*.005,-1.2,1.45)}});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();orbit.td=clamp(orbit.td*Math.exp(e.deltaY*.0012),.12,12)},{passive:false});
+function pan(dx,dy){const k=orbit.d*.0016;const r=new THREE.Vector3().setFromMatrixColumn(cam.matrix,0),u=new THREE.Vector3().setFromMatrixColumn(cam.matrix,1);target.addScaledVector(r,-dx*k).addScaledVector(u,dy*k)}
+function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+let last=performance.now();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;if(spin)orbit.tt+=dt*.25;
+  const k=Math.min(1,dt*10);orbit.t=lerp(orbit.t,orbit.tt,k);orbit.p=lerp(orbit.p,orbit.tp,k);orbit.d=lerp(orbit.d,orbit.td,k);
+  cam.position.set(target.x+Math.sin(orbit.t)*Math.cos(orbit.p)*orbit.d,target.y+Math.sin(orbit.p)*orbit.d,target.z+Math.cos(orbit.t)*Math.cos(orbit.p)*orbit.d);if(cam.position.y<.05)cam.position.y=.05;cam.lookAt(target);
+  cam.near=clamp(orbit.d*.01,.002,.05);cam.updateProjectionMatrix();sky.position.copy(cam.position);R.render(scene,cam)}
+paintSky();selectMat(MATS[0]);requestAnimationFrame(frame);
+}
+</script></body></html>
