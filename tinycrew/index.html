@@ -436,7 +436,8 @@ function showUI(on){$('ui').style.display=on?'block':'none';$('start').style.dis
 $('bCam').addEventListener('click',async()=>{audioInit();if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
   mode='cam';camera.position.set(0,1.35,0);camera.rotation.set(0,0,0);showUI(true);updAbilBtn();
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});$('vid').srcObject=stream;$('vid').style.display='block';$('bg').style.display='none';grid.visible=false}
-  catch(e){$('bg').style.display='block';grid.visible=true;hint('No camera allowed here, so this is a test floor. On gluebox.net it uses your camera.')}});
+  catch(e){$('bg').style.display='block';grid.visible=true;hint('No camera allowed here, so this is a test floor. On gluebox.net it uses your camera.')}
+  setTimeout(()=>{if(mode==='cam'&&!GY.have)hint('No motion sensor here, so turning the phone will not move the view. Drag the screen to look around, or open gluebox.net/tinycrew.')},1500)});
 $('bAR').addEventListener('click',async()=>{audioInit();$('msg').textContent='';
   try{const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:$('ui')}});
     renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(s);mode='ar';showUI(true);updAbilBtn();
