@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scanbox</title>
+<meta name="claude:search" content="Scanbox is a photo-to-3D scanner in the browser: upload a ring of photos taken around an object on a plain background and it carves a blocky voxel 3D model from the outlines, then paints it with the photo colors. You can spin the model around in 3D, save scans, and play a smash game where you throw balls that knock voxel chunks off your scan. Similar to a visual hull or shape-from-silhouette photogrammetry tool.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1216;--panel:#171c22;--line:#2a323c;--ink:#eef2f5;--dim:#9aa6b2;--acc:#3ee08f;--acc2:#ffb547}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,select,input{font:600 14px Inter,sans-serif;color:var(--ink)}
+button{height:40px;padding:0 14px;border-radius:10px;border:1px solid #3a4450;background:#222a33;cursor:pointer}
+button:hover{background:#2b3540}
+button.go{background:var(--acc);color:#06210f;border-color:var(--acc)}
+button.go:hover{background:#5bf0a6}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+h1,h2{font-family:"Space Grotesk",sans-serif}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);height:100vh}
+@media(max-width:820px){#app{grid-template-columns:minmax(0,1fr);height:auto}#view{height:70vh}}
+#side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px}
+h1{margin:0;font-size:32px;line-height:1.05}
+h1 span{color:var(--acc)}
+.tag{color:var(--dim);margin:4px 0 14px;font-size:14px}
+.step{border-top:1px solid var(--line);padding:12px 0}
+.step h2{margin:0 0 6px;font-size:17px;display:flex;gap:8px;align-items:center}
+.step h2 b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#06210f;font-size:13px}
+.step p{margin:4px 0 8px;color:var(--dim);font-size:13.5px}
+#drop{border:2px dashed #3a4450;border-radius:12px;padding:14px;text-align:center;color:var(--dim);cursor:pointer}
+#drop.over{border-color:var(--acc);background:rgba(62,224,143,.06)}
+#drop input{display:none}
+.rowb{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px;margin-top:8px}
+#thumbs canvas{width:100%;border-radius:6px;background:#000;display:block}
+.set{display:grid;grid-template-columns:118px minmax(0,1fr) 44px;gap:8px;align-items:center;margin:7px 0;font-size:13.5px}
+.set span{color:var(--dim)}
+.set input[type=range]{width:100%;accent-color:var(--acc)}
+.set output{text-align:right;font-size:13px}
+.set select{grid-column:2/4;height:34px;border-radius:8px;border:1px solid #3a4450;background:#222a33;padding:0 6px}
+#prog{height:8px;border-radius:5px;background:#222a33;overflow:hidden;margin-top:8px}
+#prog i{display:block;height:100%;width:0;background:var(--acc)}
+#msg{font-size:13px;color:var(--dim);margin-top:6px;min-height:18px}
+#scans{display:flex;flex-direction:column;gap:6px}
+.scan{display:flex;gap:6px;align-items:center;background:#1e252d;border-radius:8px;padding:6px 8px;font-size:13px}
+.scan span{flex:1}
+.scan button{height:30px;padding:0 9px;font-size:12px}
+</style>
+<div id="app">
+<aside id="side">
+  <h1>Scan<span>box</span></h1>
+  <div class="tag">Turn a ring of photos into a blocky 3D model, then smash it.</div>
+
+  <div class="step">
+    <h2><b>1</b>Take photos</h2>
+    <p>Put a chunky object on a plain table in front of a plain wall. Stand back a bit and zoom in slightly. Take a photo, turn the object a little, and repeat all the way around (12 to 24 photos, turning the same amount each time). Keep the camera still.</p>
+  </div>
+
+  <div class="step">
+    <h2><b>2</b>Add them here</h2>
+    <label id="drop"><input type="file" id="file" accept="image/*" multiple>Drop photos here or tap to pick them<br><small>They are used in file-name order</small></label>
+    <div class="rowb"><button id="sample">Try the sample toy</button><button id="clearPh">Clear photos</button></div>
+    <div id="thumbs"></div>
+  </div>
+
+  <div class="step">
+    <h2><b>3</b>Tune the cut-out</h2>
+    <p>The green-lit part of each thumbnail is what counts as your object. Slide until the object is lit and the background is dark.</p>
+    <label class="set"><span>Background cut</span><input type="range" id="thr" min="8" max="140" value="42"><output id="thrO">42</output></label>
+    <label class="set"><span>Detail</span><select id="det"><option value="32">Low (fast)</option><option value="48" selected>Medium</option><option value="64">High</option><option value="80">Very high (slow)</option></select></label>
+    <label class="set"><span>Camera looks down</span><input type="range" id="tilt" min="0" max="35" value="0"><output id="tiltO">0&deg;</output></label>
+    <label class="set"><span>Turn direction</span><select id="dir"><option value="auto">Figure it out</option><option value="1">Turned left</option><option value="-1">Turned right</option></select></label>
+    <label class="set"><span>Forgiveness</span><input type="range" id="forg" min="0" max="3" value="0"><output id="forgO">0</output></label>
+    <div class="rowb"><button class="go" id="build" disabled>Build 3D model</button></div>
+    <div id="prog"><i></i></div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="step">
+    <h2><b>4</b>Your scans</h2>
+    <p>Saved in this browser.</p>
+    <div class="rowb"><button id="save" disabled>Save this scan</button></div>
+    <div id="scans" style="margin-top:8px"></div>
+  </div>
+</aside>
+
+<style>
+#view{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 30%,#1d2630,#0b0e12 70%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#bar{position:absolute;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap}
+#bar button.on{background:var(--acc2);color:#2a1800;border-color:var(--acc2)}
+#hud{position:absolute;right:14px;top:14px;text-align:right;font:600 15px "Space Grotesk",sans-serif;pointer-events:none}
+#hud b{display:block;font-size:34px;color:var(--acc2);line-height:1}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);pointer-events:none;padding:20px}
+#empty div{max-width:360px}
+#empty h2{color:var(--ink);margin:0 0 6px;font-size:24px}
+#tip{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--dim);pointer-events:none}
+</style>
+<main id="view">
+  <canvas id="gl"></canvas>
+  <div id="empty"><div><h2>No model yet</h2>Add photos on the left, or press <b>Try the sample toy</b> to see how it works.</div></div>
+  <div id="bar"><button id="mView" class="on">Look</button><button id="mSmash">Smash game</button><button id="rebuild">Fix it back</button></div>
+  <div id="hud"></div>
+  <div id="tip"></div>
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const WW=220;
+let photos=[],work=[],WH=0,model=null,geo=null;
+
+/* ---------- loading photos ---------- */
+const natural=(a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
+function addFiles(files){
+  const list=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>natural(a.name,b.name));
+  if(!list.length)return;
+  msg('Loading '+list.length+' photos...');
+  Promise.all(list.map(f=>new Promise(res=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>res({name:f.name,img:im});im.onerror=()=>res(null);im.src=u}))).then(arr=>{
+    photos=photos.concat(arr.filter(Boolean)).sort((a,b)=>natural(a.name,b.name));process();
+  });
+}
+$('file').addEventListener('change',e=>addFiles(e.target.files));
+const drop=$('drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');addFiles(e.dataTransfer.files)});
+$('clearPh').onclick=()=>{photos=[];work=[];$('thumbs').innerHTML='';$('build').disabled=true;msg('')};
+
+/* ---------- cut-out (segmentation) ---------- */
+function process(){
+  if(!photos.length)return;
+  const f=photos[0].img;WH=Math.round(WW*f.naturalHeight/f.naturalWidth);
+  const cv=document.createElement('canvas');cv.width=WW;cv.height=WH;const cx=cv.getContext('2d',{willReadFrequently:true});
+  work=photos.map(p=>{cx.clearRect(0,0,WW,WH);cx.drawImage(p.img,0,0,WW,WH);return{data:cx.getImageData(0,0,WW,WH).data}});
+  segmentAll();
+}
+function segmentAll(){
+  const thr=+$('thr').value;
+  for(const w of work){w.mask=segment(w.data,thr);w.bb=bbox(w.mask)}
+  drawThumbs();
+  const good=work.filter(w=>w.bb).length;
+  $('build').disabled=good<4;
+  msg(work.length+' photos'+(good<work.length?', '+(work.length-good)+' with no object found':'')+(good<4?'. Need at least 4.':''));
+}
+function segment(d,thr){
+  const n=WW*WH,rs=[],gs=[],bs=[];
+  for(let x=0;x<WW;x+=2){for(const y of[0,1,WH-2,WH-1]){const i=(y*WW+x)*4;rs.push(d[i]);gs.push(d[i+1]);bs.push(d[i+2])}}
+  for(let y=0;y<WH;y+=2){for(const x of[0,1,WW-2,WW-1]){const i=(y*WW+x)*4;rs.push(d[i]);gs.push(d[i+1]);bs.push(d[i+2])}}
+  const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1]};const br=med(rs),bg=med(gs),bb=med(bs);
+  let m=new Uint8Array(n);
+  for(let i=0;i<n;i++){const r=d[i*4]-br,g=d[i*4+1]-bg,b=d[i*4+2]-bb;m[i]=Math.sqrt(r*r+g*g+b*b)>thr?1:0}
+  m=morph(morph(m,0),1);m=morph(morph(m,1),0);
+  // keep largest blob
+  const lab=new Int32Array(n);let best=0,bestL=0,L=0;const st=[];
+  for(let i=0;i<n;i++){if(!m[i]||lab[i])continue;L++;let c=0;st.push(i);lab[i]=L;
+    while(st.length){const j=st.pop();c++;const x=j%WW,y=(j-x)/WW;
+      if(x>0&&m[j-1]&&!lab[j-1]){lab[j-1]=L;st.push(j-1)}if(x<WW-1&&m[j+1]&&!lab[j+1]){lab[j+1]=L;st.push(j+1)}
+      if(y>0&&m[j-WW]&&!lab[j-WW]){lab[j-WW]=L;st.push(j-WW)}if(y<WH-1&&m[j+WW]&&!lab[j+WW]){lab[j+WW]=L;st.push(j+WW)}}
+    if(c>best){best=c;bestL=L}}
+  for(let i=0;i<n;i++)m[i]=lab[i]===bestL&&best>20?1:0;
+  // fill holes: anything not reachable from the border is object
+  const out=new Uint8Array(n);
+  for(let x=0;x<WW;x++)for(const y of[0,WH-1]){const i=y*WW+x;if(!m[i]&&!out[i]){out[i]=1;st.push(i)}}
+  for(let y=0;y<WH;y++)for(const x of[0,WW-1]){const i=y*WW+x;if(!m[i]&&!out[i]){out[i]=1;st.push(i)}}
+  while(st.length){const j=st.pop(),x=j%WW,y=(j-x)/WW;for(const k of[x>0?j-1:-1,x<WW-1?j+1:-1,y>0?j-WW:-1,y<WH-1?j+WW:-1])if(k>=0&&!m[k]&&!out[k]){out[k]=1;st.push(k)}}
+  for(let i=0;i<n;i++)m[i]=out[i]?0:1;
+  return m;
+}
+function morph(m,grow){const o=new Uint8Array(m.length);for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const i=y*WW+x;let v=m[i];
+  if(grow){if(!v)v=(x>0&&m[i-1])||(x<WW-1&&m[i+1])||(y>0&&m[i-WW])||(y<WH-1&&m[i+WW])?1:0}
+  else if(v)v=(x>0&&!m[i-1])||(x<WW-1&&!m[i+1])||(y>0&&!m[i-WW])||(y<WH-1&&!m[i+WW])?0:1;o[i]=v}return o}
+function bbox(m){let x0=1e9,y0=1e9,x1=-1,y1=-1;for(let y=0;y<WH;y++)for(let x=0;x<WW;x++)if(m[y*WW+x]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?null:{x0,y0,x1:x1+1,y1:y1+1}}
+function drawThumbs(){
+  const t=$('thumbs');t.innerHTML='';
+  work.forEach((w,k)=>{const c=document.createElement('canvas');c.width=WW;c.height=WH;const x=c.getContext('2d'),id=x.createImageData(WW,WH);
+    for(let i=0;i<WW*WH;i++){const on=w.mask[i];id.data[i*4]=on?w.data[i*4]*.6:w.data[i*4]*.22;id.data[i*4+1]=on?Math.min(255,w.data[i*4+1]*.6+90):w.data[i*4+1]*.22;id.data[i*4+2]=on?w.data[i*4+2]*.6:w.data[i*4+2]*.22;id.data[i*4+3]=255}
+    x.putImageData(id,0,0);c.title=photos[k].name;t.appendChild(c)});
+}
+let thrT=0;$('thr').addEventListener('input',e=>{$('thrO').textContent=e.target.value;clearTimeout(thrT);thrT=setTimeout(()=>{if(work.length)segmentAll()},120)});
+$('tilt').addEventListener('input',e=>$('tiltO').textContent=e.target.value+'°');
+$('forg').addEventListener('input',e=>$('forgO').textContent=e.target.value);
+function msg(s){$('msg').textContent=s}
+function prog(f){$('prog').firstElementChild.style.width=(f*100)+'%'}
+
+/* ---------- carving ---------- */
+function prep(){
+  const bbs=work.map(w=>w.bb).filter(Boolean),cs=bbs.map(b=>(b.x0+b.x1)/2).sort((a,b)=>a-b);
+  const axis=cs[cs.length>>1];let base=0,top=1e9,half=0;
+  for(const b of bbs){base=Math.max(base,b.y1);top=Math.min(top,b.y0);half=Math.max(half,axis-b.x0,b.x1-axis)}
+  return{axis,base,top,half:half*1.04+1};
+}
+function carve(N,dir,tiltDeg,forg,g){
+  const e=tiltDeg*Math.PI/180,ce=Math.cos(e),se=Math.sin(e),V=work.length,s=2*g.half/N;
+  const NY=Math.min(N*3,Math.ceil(((g.base-g.top)/Math.max(.6,ce))*1.06/s)+1),base0=g.base-g.half*se;
+  const cs=[],sn=[];for(let v=0;v<V;v++){const th=dir*2*Math.PI*v/V;cs.push(Math.cos(th));sn.push(Math.sin(th))}
+  const occ=new Uint8Array(N*N*NY);let count=0;
+  for(let j=0;j<NY;j++){const y=(j+.5)*s;
+    for(let k=0;k<N;k++){const z=(k+.5)*s-g.half;
+      for(let i=0;i<N;i++){const x=(i+.5)*s-g.half;if(x*x+z*z>g.half*g.half)continue;
+        let miss=0;
+        for(let v=0;v<V;v++){const m=work[v].mask;if(!work[v].bb)continue;const xr=x*cs[v]-z*sn[v],zr=x*sn[v]+z*cs[v];
+          const u=(g.axis+xr)|0,vv=(base0-y*ce+zr*se)|0;
+          if(u<0||u>=WW||vv<0||vv>=WH||!m[vv*WW+u]){if(++miss>forg)break}}
+        if(miss<=forg){occ[i+N*(k+N*j)]=1;count++}}}}
+  return{N,NY,occ,count,s,dir,ce,se,base0,cs,sn,g};
+}
+function colorize(M){
+  const {N,NY,occ,s,cs,sn,ce,se,base0,g}=M,V=work.length,col=new Uint8Array(N*N*NY*3);
+  const at=(i,j,k)=>i>=0&&i<N&&k>=0&&k<N&&j>=0&&j<NY&&occ[i+N*(k+N*j)];
+  for(let j=0;j<NY;j++)for(let k=0;k<N;k++)for(let i=0;i<N;i++){const id=i+N*(k+N*j);if(!occ[id])continue;
+    let nx=0,ny=0,nz=0;if(!at(i-1,j,k))nx--;if(!at(i+1,j,k))nx++;if(!at(i,j-1,k))ny--;if(!at(i,j+1,k))ny++;if(!at(i,j,k-1))nz--;if(!at(i,j,k+1))nz++;
+    const x=(i+.5)*s-g.half,y=(j+.5)*s,z=(k+.5)*s-g.half;
+    if(!nx&&!ny&&!nz){nx=x;nz=z}
+    const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
+    // blend the 3 cameras that face this block best, only sampling inside the cut-out
+    const cand=[];
+    for(let v=0;v<V;v++){if(!work[v].bb)continue;const d=nx*sn[v]*ce+ny*se+nz*cs[v]*ce;cand.push([d,v])}
+    cand.sort((a,b)=>b[0]-a[0]);
+    let r=0,gg=0,b=0,c=0;
+    let used=0;for(let q=0;q<cand.length&&q<6&&used<3;q++){const [d,v]=cand[q];if(q>0&&d<.15)break;
+      const xr=x*cs[v]-z*sn[v],zr=x*sn[v]+z*cs[v];let u=Math.round(g.axis+xr),vv=Math.round(base0-y*ce+zr*se);
+      u=Math.max(0,Math.min(WW-1,u));vv=Math.max(0,Math.min(WH-1,vv));
+      const m=work[v].mask;if(!m[vv*WW+u]){let f=false;for(let o=1;o<=2&&!f;o++)for(const [a1,b1] of[[o,0],[-o,0],[0,o],[0,-o]]){const uu=u+a1,v2=vv+b1;if(uu>=0&&uu<WW&&v2>=0&&v2<WH&&m[v2*WW+uu]){u=uu;vv=v2;f=true;break}}if(!f)continue}
+      used++;const w=Math.pow(Math.max(.05,d),3),p=(vv*WW+u)*4,dd=work[v].data;r+=dd[p]*w;gg+=dd[p+1]*w;b+=dd[p+2]*w;c+=w}
+    if(!c){c=1;r=gg=b=128}
+    col[id*3]=r/c;col[id*3+1]=gg/c;col[id*3+2]=b/c}
+  M.col=col;return M;
+}
+$('build').onclick=build;
+function build(){
+  if(work.filter(w=>w.bb).length<4)return;
+  const N=+$('det').value,tilt=+$('tilt').value,forg=+$('forg').value,g=prep();
+  $('build').disabled=true;prog(.05);msg('Figuring out the turn direction...');
+  setTimeout(()=>{
+    let dir=$('dir').value;
+    if(dir==='auto'){const a=carve(28,1,tilt,forg,g).count,b=carve(28,-1,tilt,forg,g).count;dir=a>=b?1:-1;$('dir').dataset.found=dir}
+    dir=+dir;prog(.3);msg('Carving '+N+' x '+N+' blocks...');
+    setTimeout(()=>{
+      const M=carve(N,dir,tilt,forg,g);prog(.75);msg('Painting it...');
+      setTimeout(()=>{colorize(M);model={N:M.N,NY:M.NY,occ:M.occ,col:M.col};showModel(model);prog(1);
+        msg(M.count?('Done: '+M.count.toLocaleString()+' blocks. Turned '+(dir>0?'left':'right')+'.'):'Nothing was left. Try more forgiveness or check the cut-outs.');
+        $('build').disabled=false;$('save').disabled=!M.count;setTimeout(()=>prog(0),900)},20)},20)},20);
+}
+
+/* ---------- 3D view ---------- */
+const gl=$('gl'),R=new THREE.WebGLRenderer({canvas:gl,antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));
+R.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.05,100);cam.position.set(2.6,2,3.4);
+const ctl=new THREE.OrbitControls(cam,gl);ctl.target.set(0,.8,0);ctl.enableDamping=true;ctl.update();
+scene.add(new THREE.HemisphereLight(0xdfefff,0x2a2018,.9));const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(3,6,4);scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9fc4ff,.35);fill.position.set(-4,2,-3);scene.add(fill);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(3,64),new THREE.MeshStandardMaterial({color:0x232b34,roughness:1}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.25,1.3,64),new THREE.MeshBasicMaterial({color:0x3ee08f,transparent:true,opacity:.35}));ring.rotation.x=-Math.PI/2;ring.position.y=.002;scene.add(ring);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;scene.add(shadow);
+function size(){const w=gl.clientWidth,h=gl.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(gl);
+let mesh=null,live=null,slotOf=null,voxOf=null,unit=1,total=0,removed=0;
+const dummy=new THREE.Object3D(),tmpC=new THREE.Color();
+function showModel(m){
+  if(mesh){scene.remove(mesh);mesh.geometry.dispose()}
+  const {N,NY,occ,col}=m;live=occ.slice();unit=2/N;total=0;
+  for(let i=0;i<occ.length;i++)if(occ[i])total++;
+  removed=0;slotOf=new Int32Array(occ.length).fill(-1);voxOf=new Int32Array(total);
+  mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(unit*.97,unit*.97,unit*.97),new THREE.MeshStandardMaterial({roughness:.75,metalness:0}),Math.max(1,total));
+  let s=0;for(let id=0;id<occ.length;id++)if(occ[id]){slotOf[id]=s;voxOf[s]=id;tmpC.setRGB(col[id*3]/255,col[id*3+1]/255,col[id*3+2]/255).convertSRGBToLinear();mesh.setColorAt(s,tmpC);s++}
+  for(let sl=0;sl<total;sl++)place(voxOf[sl]);
+  mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  scene.add(mesh);$('empty').style.display='none';
+  const hgt=NY*unit;ctl.target.set(0,hgt*.45,0);shadow.scale.setScalar(1.05);cam.position.set(2.4,hgt*.6+1.2,3.2);ctl.update();
+  hud();
+}
+function visible(id){const {N,NY}=model,i=id%N,k=((id/N)|0)%N,j=(id/(N*N))|0;
+  const at=(a,b,c)=>a>=0&&a<N&&c>=0&&c<N&&b>=0&&b<NY&&live[a+N*(c+N*b)];
+  return !(at(i-1,j,k)&&at(i+1,j,k)&&at(i,j-1,k)&&at(i,j+1,k)&&at(i,j,k-1)&&at(i,j,k+1))}
+function place(id){const {N}=model,i=id%N,k=((id/N)|0)%N,j=(id/(N*N))|0,sl=slotOf[id];
+  if(live[id]&&visible(id)){dummy.position.set((i+.5-N/2)*unit,(j+.5)*unit,(k+.5-N/2)*unit);dummy.scale.setScalar(1)}else{dummy.position.set(0,-50,0);dummy.scale.setScalar(0)}
+  dummy.updateMatrix();mesh.setMatrixAt(sl,dummy.matrix)}
+
+/* ---------- smash game ---------- */
+let mode='view';
+function setMode(m){mode=m;$('mView').classList.toggle('on',m==='view');$('mSmash').classList.toggle('on',m==='smash');ctl.autoRotate=m==='view';hud()}
+$('mView').onclick=()=>setMode('view');$('mSmash').onclick=()=>setMode('smash');
+$('rebuild').onclick=()=>{if(model)showModel(model)};
+ctl.autoRotateSpeed=1.2;setMode('view');
+function hud(){
+  $('hud').innerHTML=model&&mode==='smash'?`<b>${total?Math.round(removed/total*100):0}%</b>smashed`:'';
+  $('tip').textContent=!model?'':mode==='smash'?'Tap or click the model to throw a ball. Drag to turn around.':'Drag to spin, scroll or pinch to zoom.';
+}
+const debris=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:.8}),700);debris.count=0;scene.add(debris);
+let bits=[];
+const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(.06,20,14),new THREE.MeshStandardMaterial({color:0xffb547,roughness:.3,metalness:.2}));ballMesh.visible=false;scene.add(ballMesh);
+let shots=[];
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let downAt=null;
+gl.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY}});
+gl.addEventListener('pointerup',e=>{
+  if(!downAt||mode!=='smash'||!mesh)return;const moved=Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y);downAt=null;if(moved>6)return;
+  const r=gl.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
+  const hit=ray.intersectObject(mesh)[0];au();
+  const from=cam.position.clone().add(ray.ray.direction.clone().multiplyScalar(.4));
+  const to=hit?hit.point.clone():cam.position.clone().add(ray.ray.direction.clone().multiplyScalar(6));
+  shots.push({from,to,t:0,dur:Math.max(.08,from.distanceTo(to)/14),hit:hit?hit.instanceId:null,dir:ray.ray.direction.clone()});
+});
+function smash(slot,dir){
+  const id=voxOf[slot],{N,NY,col}=model,ci=id%N,ck=((id/N)|0)%N,cj=(id/(N*N))|0,rad=Math.max(2.2,N/14);
+  const touched=[];let n=0;
+  for(let j=Math.max(0,Math.floor(cj-rad));j<=Math.min(NY-1,Math.ceil(cj+rad));j++)for(let k=Math.max(0,Math.floor(ck-rad));k<=Math.min(N-1,Math.ceil(ck+rad));k++)for(let i=Math.max(0,Math.floor(ci-rad));i<=Math.min(N-1,Math.ceil(ci+rad));i++){
+    const d=Math.hypot(i-ci,j-cj,k-ck),q=i+N*(k+N*j);if(d>rad||!live[q])continue;
+    live[q]=0;removed++;n++;touched.push(q);
+    if(bits.length<650&&(n%2===0||rad<3)){const p=new THREE.Vector3((i+.5-N/2)*unit,(j+.5)*unit,(k+.5-N/2)*unit);const out=new THREE.Vector3(i-ci,j-cj+.6,k-ck).normalize();
+      const v=out.multiplyScalar(1.2+Math.random()*1.8).add(dir.clone().multiplyScalar(1.5));
+      bits.push({p,v,r:new THREE.Euler(Math.random()*3,Math.random()*3,0),w:new THREE.Vector3(Math.random()*8-4,Math.random()*8-4,Math.random()*8-4),life:2.2+Math.random(),c:new THREE.Color().setRGB(col[q*3]/255,col[q*3+1]/255,col[q*3+2]/255).convertSRGBToLinear()})}
+  }
+  const upd=new Set();for(const q of touched){upd.add(q);const i=q%N,k=((q/N)|0)%N,j=(q/(N*N))|0;for(const [a,b,c] of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const ii=i+a,jj=j+b,kk=k+c;if(ii>=0&&ii<N&&kk>=0&&kk<N&&jj>=0&&jj<NY){const qq=ii+N*(kk+N*jj);if(model.occ[qq])upd.add(qq)}}}
+  for(const q of upd)place(q);mesh.instanceMatrix.needsUpdate=true;
+  crunch(Math.min(1,n/40));hud();
+}
+/* ---------- sound (quiet) ---------- */
+let AC=null;function au(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function crunch(v){const a=au();if(!a)return;const t=a.currentTime,n=Math.floor(a.sampleRate*.25),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=1400;const g=a.createGain();g.gain.value=.08+.12*v;s.connect(f);f.connect(g);g.connect(a.destination);s.start(t);
+  const o=a.createOscillator(),og=a.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(50,t+.18);og.gain.setValueAtTime(.12*v+.04,t);og.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(og);og.connect(a.destination);o.start(t);o.stop(t+.22)}
+
+/* ---------- saved scans (IndexedDB) ---------- */
+let db=null;
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('scanbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('scans',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>res(null)}catch(e){res(null)}})}
+function tx(mode){return db.transaction('scans',mode).objectStore('scans')}
+function listScans(){if(!db){$('scans').innerHTML='<div class="scan"><span>Saving is not available in this browser.</span></div>';return}
+  const out=[];tx('readonly').openCursor().onsuccess=e=>{const c=e.target.result;if(c){out.push(c.value);c.continue()}else{
+    $('scans').innerHTML=out.length?out.reverse().map(s=>`<div class="scan"><span>${s.name.replace(/[<>&"]/g,'')}</span><button data-load="${s.id}">Open</button><button data-del="${s.id}">Delete</button></div>`).join(''):'<div class="scan"><span>No saved scans yet.</span></div>'}}}
+$('save').onclick=()=>{if(!db||!model)return;const d=new Date();const name='Scan '+d.toLocaleDateString()+' '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' ('+total.toLocaleString()+' blocks)';
+  tx('readwrite').add({name,N:model.N,NY:model.NY,occ:model.occ,col:model.col}).onsuccess=()=>{listScans();msg('Saved.')}};
+$('scans').addEventListener('click',e=>{const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');
+  if(l)tx('readonly').get(+l.dataset.load).onsuccess=ev=>{const s=ev.target.result;if(s){model={N:s.N,NY:s.NY,occ:new Uint8Array(s.occ),col:new Uint8Array(s.col)};showModel(model);$('save').disabled=false}};
+  if(d)tx('readwrite').delete(+d.dataset.del).onsuccess=listScans});
+openDB().then(listScans);
+
+/* ---------- sample toy (rendered photos) ---------- */
+$('sample').onclick=()=>{
+  msg('Taking 16 photos of the sample toy...');
+  const W=300,H=380,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setClearColor(0xf2f2ee);r.outputEncoding=THREE.sRGBEncoding;
+  const sc=new THREE.Scene(),c=new THREE.OrthographicCamera(-1.25,1.25,1.25*H/W,-1.25*H/W,.1,20);c.position.set(0,1.25*H/W-.15,6);c.lookAt(0,1.25*H/W-.15,0);
+  sc.add(new THREE.HemisphereLight(0xffffff,0x888877,1));const dl=new THREE.DirectionalLight(0xffffff,.6);dl.position.set(2,3,5);sc.add(dl);
+  const toy=new THREE.Group(),M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.6});
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.55,.65,1.1,32),M(0xe8453c));body.position.y=.75;toy.add(body);
+  const belly=new THREE.Mesh(new THREE.SphereGeometry(.42,24,16),M(0xffe0b0));belly.scale.set(1,1.1,.6);belly.position.set(0,.7,.38);toy.add(belly);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.55,32,24),M(0x3d8bd9));head.position.y=1.65;toy.add(head);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.16,.4,16),M(0xffb547));nose.rotation.x=Math.PI/2;nose.position.set(0,1.62,.62);toy.add(nose);
+  for(const s of[-1,1]){const ear=new THREE.Mesh(new THREE.ConeGeometry(.18,.5,16),M(0x3d8bd9));ear.position.set(s*.32,2.2,0);ear.rotation.z=-s*.35;toy.add(ear);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),M(0x111111));eye.position.set(s*.2,1.8,.47);toy.add(eye);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.8,16),M(0x2fa86a));arm.position.set(s*.75,.95,0);arm.rotation.z=s*.6;toy.add(arm);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(.32,.2,.5),M(0x2a2a2a));foot.position.set(s*.28,.1,.08);toy.add(foot)}
+  sc.add(toy);
+  const N=16,urls=[];for(let v=0;v<N;v++){toy.rotation.y=-2*Math.PI*v/N;r.render(sc,c);urls.push(r.domElement.toDataURL('image/png'))}
+  r.dispose();
+  Promise.all(urls.map((u,i)=>new Promise(res=>{const im=new Image();im.onload=()=>res({name:'sample'+String(i).padStart(2,'0')+'.png',img:im});im.src=u}))).then(arr=>{photos=arr;$('tilt').value=0;$('tiltO').textContent='0°';process();build()});
+};
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+  ctl.update();
+  for(let i=shots.length-1;i>=0;i--){const s=shots[i];s.t+=dt;const f=Math.min(1,s.t/s.dur);ballMesh.visible=true;ballMesh.position.lerpVectors(s.from,s.to,f);
+    if(f>=1){shots.splice(i,1);ballMesh.visible=false;if(s.hit!=null&&mesh)smash(s.hit,s.dir)}}
+  let n=0;
+  for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.life-=dt;if(b.life<=0){bits.splice(i,1);continue}
+    b.v.y-=9*dt;b.p.addScaledVector(b.v,dt);if(b.p.y<unit*.4){b.p.y=unit*.4;b.v.y*=-.35;b.v.x*=.7;b.v.z*=.7;b.w.multiplyScalar(.6)}
+    b.r.x+=b.w.x*dt;b.r.y+=b.w.y*dt;b.r.z+=b.w.z*dt;
+    dummy.position.copy(b.p);dummy.rotation.copy(b.r);dummy.scale.setScalar(unit*.95*Math.min(1,b.life*2));dummy.updateMatrix();debris.setMatrixAt(n,dummy.matrix);debris.setColorAt(n,b.c);n++}
+  dummy.rotation.set(0,0,0);debris.count=n;debris.instanceMatrix.needsUpdate=true;if(debris.instanceColor)debris.instanceColor.needsUpdate=true;
+  R.render(scene,cam);requestAnimationFrame(loop);
+}
+size();hud();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
