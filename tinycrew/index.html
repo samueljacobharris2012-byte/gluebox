@@ -39,6 +39,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #msg{color:#ffb38a;font-size:13px;max-width:420px}
 #crew{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:520px}
 #crew img{width:52px;height:52px}
+#arrow{position:absolute;left:0;top:0;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:34px solid #4ff0ff;filter:drop-shadow(0 2px 4px #000a);display:none;pointer-events:none}
 #err{position:fixed;left:8px;right:8px;bottom:8px;z-index:30;color:#ff6a5a;background:#000c;font:11px/1.4 monospace;padding:8px;white-space:pre-wrap;display:none}
 </style>
 </head>
@@ -49,8 +50,10 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 <div id="ui">
   <div id="picker" class="p"></div>
   <div id="hint"></div>
+  <div id="arrow"></div>
   <div id="tools">
     <button class="sm p" id="bNext">Next guy</button>
+    <button class="sm p" id="bHere">Bring here</button>
     <button class="sm p" id="bBig">Bigger</button>
     <button class="sm p" id="bSmall">Smaller</button>
     <button class="sm p" id="bDel">Remove</button>
@@ -322,6 +325,7 @@ function useAbility(c){if(!c||c.cd>0||c.frozen>0)return;const s=c.s,f=fwdOf(c);c
   updAbilBtn()}
 function jump(c){if(!c||c.frozen>0)return;const hov=c.rig.hover;if(c.ground||hov){c.v.y=(hov?4:8)*c.s;c.ground=false;sfx('jump')}}
 
+const marker=new THREE.Mesh(new THREE.ConeGeometry(.5,1,4).rotateX(Math.PI),new THREE.MeshBasicMaterial({color:0x4ff0ff,depthTest:false,transparent:true,opacity:.9}));marker.renderOrder=20;scene.add(marker);
 const tongueM=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,10).translate(0,.5,0),mat('#ff5a8a'));tongueM.visible=false;scene.add(tongueM);
 
 function setTint(c,col,k){for(const m of c.mats){if(!m.emissive)continue;if(m.userData.e0===undefined){m.userData.e0=m.emissive.getHex();m.userData.ei=m.emissiveIntensity}
@@ -400,8 +404,9 @@ const tapBtn=(id,f)=>$(id).addEventListener('pointerdown',e=>{e.preventDefault()
 tapBtn('bPlace',()=>place());tapBtn('bJump',()=>jump(sel));tapBtn('bAbil',()=>useAbility(sel));
 function nextGuy(){if(!crew.length)return;sel=crew[(crew.indexOf(sel)+1)%crew.length];sfx('pop');updAbilBtn()}
 tapBtn('bNext',nextGuy);
+tapBtn('bHere',()=>{if(!sel)return;let p;if(reticleOk)p=retPos.clone();else if(mode==='cam'){p=cam().clone().addScaledVector(camFwd(),1.2);p.y=0}else return;sel.p.copy(p);sel.floor=p.y;sel.v.set(0,0,0);ring(p,.8*sel.s,0x4ff0ff,.4);sfx('place')});
 tapBtn('bBig',()=>{if(sel){sel.s=Math.min(2,sel.s*1.25);newSize=sel.s;sfx('pop')}});
-tapBtn('bSmall',()=>{if(sel){sel.s=Math.max(.06,sel.s/1.25);newSize=sel.s;sfx('pop')}});
+tapBtn('bSmall',()=>{if(sel){sel.s=Math.max(.1,sel.s/1.25);newSize=sel.s;sfx('pop')}});
 tapBtn('bDel',()=>{if(sel){removeChar(sel);sfx('pop')}});
 tapBtn('bClear',()=>{while(crew.length)removeChar(crew[0]);sel=null;updAbilBtn()});
 tapBtn('bExit',()=>exitAll());
@@ -460,6 +465,12 @@ function loop(t,frame){const dt=Math.min(.05,last?(t-last)/1000:0);last=t;const 
   tongueM.visible=false;
   for(const c of crew)updChar(c,dt,ts);separate();updProjs(dt);updParts(dt);updRings(dt);
   const b=$('bAbil');const cdOn=!sel||sel.cd>0;if(b.classList.contains('cd')!==cdOn)b.classList.toggle('cd',cdOn);
+  // keep the selected guy findable: marker above him and an edge arrow when he is off screen
+  marker.visible=!!sel;const ar=$('arrow');ar.style.display='none';
+  if(sel){const cp=cam(),top=V(sel.p.x,sel.p.y+1.15*sel.s,sel.p.z),d=cp.distanceTo(top),k=Math.max(sel.s*.18,d*.035);marker.scale.set(k*.7,k,k*.7);marker.position.copy(top);marker.position.y+=k*.6+Math.sin(ts*4)*k*.15;marker.rotation.y=ts*2;
+    const C=renderer.xr.isPresenting?renderer.xr.getCamera(camera):camera,pr=center(sel).project(C.cameras&&C.cameras.length?C.cameras[0]:C);let x=pr.x,y=pr.y;const behind=pr.z>1;
+    if(behind||Math.abs(x)>.95||Math.abs(y)>.95){if(behind){x=-x;y=-y}const m=Math.max(Math.abs(x),Math.abs(y))||1;x/=m;y/=m;const W=innerWidth,H=innerHeight,px=(x*.86+1)/2*W,py=(1-(y*.8+1)/2)*H;
+      ar.style.display='block';ar.style.transform=`translate(${px-16}px,${py-17}px) rotate(${Math.atan2(x,y)}rad)`}}
   renderer.render(scene,camera)}
 renderer.setAnimationLoop(loop);
 window.__tc={TYPES,crew,makeChar,useAbility,jump,place,updChar,explode,get sel(){return sel},set sel(v){sel=v},updProjs,updParts,separate,mv};
