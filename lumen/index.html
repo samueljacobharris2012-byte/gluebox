@@ -680,12 +680,12 @@ function appSettings(page){const w=openWin({app:'settings',title:'Settings',icon
 const VC={x:innerWidth/2,y:innerHeight/2,on:false,l:0,r:0,tgt:null};const vcur=$('vcur');
 function vfire(type,x,y,btn=0,buttons=0){const t=type==='pointermove'&&VC.tgt?VC.tgt:document.elementFromPoint(x,y)||document.body;const o={bubbles:true,cancelable:true,clientX:x,clientY:y,button:btn,buttons,pointerId:7,pointerType:'mouse',isPrimary:true,view:window};
   t.dispatchEvent(new PointerEvent(type,o));const mt={pointerdown:'mousedown',pointerup:'mouseup',pointermove:'mousemove'}[type];if(mt)t.dispatchEvent(new MouseEvent(mt,o));return t}
-PAD.cfg={layout:'mouse',acc:SET.acc,btns:[{id:'kbd',label:'KEYBOARD'},{id:'start',label:'START'}]};
+PAD.cfg={layout:'mouse',acc:SET.acc,btns:[{id:'center',label:'CENTER'},{id:'mode',label:'AIR ON'},{id:'kbd',label:'KEYBOARD'},{id:'start',label:'START'}]};
 PAD.onP=p=>{if(p.md&&(p.md[0]||p.md[1])){VC.on=true;vcur.style.display='block';document.body.style.cursor='none';VC.x=clamp(VC.x+p.md[0]*SET.speed,0,innerWidth-1);VC.y=clamp(VC.y+p.md[1]*SET.speed,0,innerHeight-1);vcur.style.transform=`translate(${VC.x}px,${VC.y}px)`;vfire('pointermove',VC.x,VC.y,0,VC.l?1:0)}
   const h=p.hb||{};if(h.l&&!VC.l){VC.l=1;VC.tgt=null;const t=vfire('pointerdown',VC.x,VC.y,0,1);VC.tgt=t;VC.downT=t;if(/INPUT|TEXTAREA/.test(t.tagName))t.focus()}
   if(!h.l&&VC.l){VC.l=0;const t=vfire('pointerup',VC.x,VC.y,0,0);VC.tgt=null;if(VC.downT&&(VC.downT===t||VC.downT.contains(t))){t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:VC.x,clientY:VC.y,view:window}));const n=performance.now();if(n-(VC.lastClick||0)<400)t.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true,clientX:VC.x,clientY:VC.y,view:window}));VC.lastClick=n}}
   if(h.r&&!VC.r){VC.r=1;const t=document.elementFromPoint(VC.x,VC.y);vfire('pointerdown',VC.x,VC.y,2,2);t&&t.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:VC.x,clientY:VC.y,button:2,view:window}))}if(!h.r&&VC.r){VC.r=0;vfire('pointerup',VC.x,VC.y,2,0)}};
-PAD.onBtn=id=>{if(id==='start')togglePanel('start')};
+PAD.onBtn=id=>{if(id==='start')togglePanel('start');if(id==='center'){VC.x=innerWidth/2;VC.y=innerHeight/2;vcur.style.transform=`translate(${VC.x}px,${VC.y}px)`}};
 PAD.onLink=()=>{$('pst').textContent='Phone connected';$('pst').style.color='#5aff9a';toast('Phone connected','Your phone is now the mouse','phone');closePanels()};
 addEventListener('mousemove',e=>{if(e.isTrusted&&VC.on){VC.on=false;vcur.style.display='none';document.body.style.cursor=''}});
 // ================================================================ boot, lock, power

@@ -79,10 +79,10 @@ let W=innerWidth,H=innerHeight,S=1;
 function size(){W=innerWidth;H=innerHeight;S=Math.min(W,H)/720;const d=Math.min(devicePixelRatio,2);for(const c of[cv,cc]){c.width=W*d;c.height=H*d}g.setTransform(d,0,0,d,0,0);cg.setTransform(d,0,0,d,0,0)}addEventListener('resize',size);size();
 // ============================================================= input: phone mouse or a real mouse
 const I={x:W/2,y:H/2,down:false,rdown:false,pressed:false,released:false,rpressed:false,src:'mouse',vx:0,vy:0};let pL=0,pR=0;
-PAD.cfg={layout:'mouse',acc:'#ffd21a',btns:[{id:'slide',label:'SLIDE ON'},{id:'menu',label:'MENU'}]};
+PAD.cfg={layout:'mouse',acc:'#ffd21a',btns:[{id:'center',label:'CENTER'},{id:'mode',label:'AIR ON'},{id:'menu',label:'MENU'}]};
 PAD.onP=p=>{if(p.md){const k=sens;I.x=clamp(I.x+p.md[0]*k,0,W);I.y=clamp(I.y+p.md[1]*k,0,H);I.src='phone';document.body.classList.add('phone')}const h=p.hb||{};
   if(h.l&&!pL){I.down=true;I.pressed=true;phoneClickHTML()}if(!h.l&&pL){I.down=false;I.released=true}if(h.r&&!pR){I.rdown=true;I.rpressed=true}if(!h.r&&pR)I.rdown=false;pL=h.l?1:0;pR=h.r?1:0};
-PAD.onBtn=id=>{if(id==='menu')toMenu()};
+PAD.onBtn=id=>{if(id==='menu')toMenu();if(id==='center'){I.x=W/2;I.y=H/2;I.src='phone'}};
 PAD.onLink=()=>{$('pst').textContent='PHONE CONNECTED';$('pst').className='s ok';menuEl.classList.add('min');sfx.boing()};
 let sens=1;try{sens=+localStorage.getItem('mouseparty-sens')||1}catch(e){}
 // the phone can click real buttons (like the game switcher) too
