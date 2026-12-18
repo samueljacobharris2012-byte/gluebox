@@ -10,6 +10,7 @@
 <style>
 :root{--ink:#141414;--red:#ff5b5a;--hair:#edeeac;--ring:#206afc;--paper:#fffef6}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;font-family:"Baloo 2",system-ui,sans-serif;font-weight:500;color:var(--ink);background:#00ff00}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #stage:active{cursor:grabbing}
@@ -45,6 +46,15 @@ select{width:100%;border:3px solid var(--ink);border-radius:12px;background:#fff
 .note{font-size:14px;line-height:1.35;margin:8px 0 0}
 #msg{position:fixed;left:16px;top:16px;max-width:min(420px,calc(100vw - 370px));background:var(--paper);border:5px solid var(--ink);border-radius:20px;padding:10px 16px;font-size:16px;line-height:1.35;display:none}
 #msg.show{display:block}
+#pair{display:none;border:4px solid var(--ink);border-radius:16px;background:#fff;padding:12px;margin-top:8px;text-align:center}
+#pair.show{display:block}#qr svg{display:block;width:172px;height:172px;margin:0 auto 8px}
+#pairUrl{font-weight:700;font-size:15px;overflow-wrap:anywhere}#pairSt{font-size:14px;line-height:1.3;margin-top:4px}
+#ph{display:none}
+body.phone{background:var(--hair)!important;overflow:auto}body.phone #stage,body.phone #panel{display:none}
+body.phone #ph{display:flex;flex-direction:column;align-items:center;gap:12px;min-height:100%;padding:20px 18px 28px;text-align:center}
+#ph h1{margin:0;font-size:32px}#ph p{margin:0;max-width:34ch;font-size:17px;line-height:1.35}#ph .btn{max-width:360px;font-size:21px;padding:14px;margin:0}
+#ph #cam{max-width:360px;max-height:52vh;object-fit:contain;margin:0}#phSt{font-weight:700;font-size:19px!important}
+body.phone #msg{position:static;max-width:360px;margin:0 auto 16px}
 @media(max-width:720px){#panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:46vh}#msg{max-width:calc(100vw - 32px)}}
 </style>
 </head>
@@ -53,7 +63,9 @@ select{width:100%;border:3px solid var(--ink);border-radius:12px;background:#fff
 <div id="msg" role="status"></div>
 <aside id="panel">
   <h1>Be Mark</h1>
-  <button class="btn main" id="bCam">Turn on camera</button>
+  <button class="btn main" id="bPhone">Use my phone as the camera</button>
+  <div id="pair"><div id="qr"></div><div id="pairUrl"></div><div id="pairSt" role="status"></div></div>
+  <button class="btn" id="bCam">Use a webcam</button>
   <button class="btn" id="bMic">Turn on mic</button>
   <div id="meter" aria-hidden="true"><i></i></div>
   <video id="cam" playsinline muted></video>
@@ -81,6 +93,13 @@ select{width:100%;border:3px solid var(--ink);border-radius:12px;background:#fff
   <div class="row"><button class="btn" id="bPlace">Reset spot</button><button class="btn" id="bReset">Reset all</button></div>
   <p class="note">Drag Mark to move him, scroll to resize. Camera and mic stay on this computer, nothing gets sent.</p>
 </aside>
+<main id="ph">
+  <h1>Phone camera</h1>
+  <p id="phSt" role="status">Finding your PC...</p>
+  <button class="btn main" id="phGo">Start</button>
+  <button class="btn" id="phCenter" hidden>Center me</button>
+  <p>Prop your phone up near your screen so it can see your face. Mark moves on your PC. Only face movement gets sent, never the video.</p>
+</main>
 <script>
 'use strict';
 const $=i=>document.getElementById(i),TAU=Math.PI*2;
@@ -268,7 +287,7 @@ async function loadModels(){
 }
 function camFail(e){const n=e&&e.name;
  return n==='NotAllowedError'?'The camera is blocked. Click the camera icon next to the web address, allow it, then try again.':
- n==='NotFoundError'?'No camera found. Plug one in and try again. The mic still works without one.':
+ n==='NotFoundError'?'No webcam found. Press Use my phone as the camera instead.':
  n==='NotReadableError'?'Another program is using the camera. Close it there, then try again.':'The face tracker did not load. Check your internet, then try again.'}
 async function camOn(id){
  if(busy)return;busy=true;const b=$('bCam');b.disabled=true;b.textContent='Starting...';
@@ -278,11 +297,11 @@ async function camOn(id){
   stream=await navigator.mediaDevices.getUserMedia({video:{...(id?{deviceId:{exact:id}}:{facingMode:'user'}),width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:false});
   vid.srcObject=stream;await vid.play();vid.style.display='block';lastVT=-1;
   say('Loading the face tracker...');await loadModels();
-  neutral=null;warm=[];say('Look straight at your screen for a second.',3000);b.textContent='Turn off camera';b.classList.remove('main');
+  neutral=null;warm=[];say('Look straight at your screen for a second.',3000);b.textContent='Turn off webcam';b.classList.add('on');
   devices('videoinput',$('camSel'),stream);
  }catch(e){camOff();say(camFail(e),9000)}
  b.disabled=false;busy=false}
-function camOff(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null;vid.style.display='none';IN.seen=false;IN.hand.L=IN.hand.R=null;$('bCam').textContent='Turn on camera';$('bCam').classList.add('main')}
+function camOff(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null;vid.style.display='none';IN.seen=false;IN.hand.L=IN.hand.R=null;$('bCam').textContent='Use a webcam';$('bCam').classList.remove('on')}
 async function devices(kind,sel,st){try{const l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind===kind);sel.hidden=l.length<2;sel.innerHTML='';const id=st.getTracks()[0].getSettings().deviceId;
  l.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||(kind==='videoinput'?'Camera ':'Mic ')+(i+1);o.selected=d.deviceId===id;sel.append(o)})}catch(e){}}
 
@@ -291,13 +310,13 @@ function readFace(lm,sh,asp){ // turns face points into simple numbers, image di
  const roll=Math.atan2(e2.y-e1.y,e2.x-e1.x),cs=Math.cos(-roll),sn=Math.sin(-roll),mx=(a.x+b.x)/2,my=(t.y+c.y)/2;
  const rot=q=>({x:(q.x-mx)*cs-(q.y-my)*sn,y:(q.x-mx)*sn+(q.y-my)*cs});
  const A=rot(a),B=rot(b),N=rot(n),Tt=rot(t),C=rot(c),H=C.y-Tt.y;
- return{yaw:(N.x-(A.x+B.x)/2)/H,pitch:(N.y-(Tt.y+C.y)/2)/H,roll,x:mx/asp,y:my,h:H,w:Math.abs(B.x-A.x)}}
+ return{yaw:(N.x-(A.x+B.x)/2)/H,pitch:(N.y-(Tt.y+C.y)/2)/H,roll,x:mx,y:my,h:H,w:Math.abs(B.x-A.x)}}
 const dir=()=>(S.mirror?-1:1)*(S.flip?-1:1); // flipping Mark must not flip which way he moves
 function applyFace(r,s){
  if(!neutral){warm.push(r);if(warm.length<18)return;const m=k=>warm.map(v=>v[k]).sort((a,b)=>a-b)[warm.length>>1];neutral={yaw:m('yaw'),pitch:m('pitch'),roll:m('roll'),x:m('x'),y:m('y'),h:m('h'),w:m('w')}}
  const N=neutral,m=dir();
  IN.yaw=clamp((r.yaw-N.yaw)/.2,-1.3,1.3)*m;IN.pitch=clamp((r.pitch-N.pitch)/.11,-1.3,1.3);IN.roll=(r.roll-N.roll)*m;
- IN.x=clamp((r.x-N.x)*520*m,-210,210);IN.y=clamp((r.y-N.y)*420,-150,170);IN.z=clamp(1+(r.h/N.h-1)*.55,.75,1.35);
+ IN.x=clamp((r.x-N.x)/N.h*190*m,-210,210);IN.y=clamp((r.y-N.y)/N.h*190,-150,170);IN.z=clamp(1+(r.h/N.h-1)*.55,.75,1.35);
  let l=smooth(.32,.62,s.eyeBlinkLeft||0),q=smooth(.32,.62,s.eyeBlinkRight||0);
  if(Math.abs((s.eyeBlinkLeft||0)-(s.eyeBlinkRight||0))<.28)l=q=Math.max(l,q);
  // the eye on the left of the picture is your right eye, mirrored it swaps
@@ -307,11 +326,12 @@ function applyFace(r,s){
  const ease=(k,v)=>IN[k]+=(v-IN[k])*.35;
  ease('smile',av('mouthSmileLeft','mouthSmileRight'));ease('angry',clamp(av('browDownLeft','browDownRight')*1.15-IN.smile*.5,0,1));ease('sad',clamp((s.browInnerUp||0)-IN.smile*.4-(s.jawOpen||0)*.5,0,1));
  IN.seen=true;IN.lastSeen=T;IN.face=r}
-function applyHands(list,asp){
+const readHand=(lm,asp)=>{const c=[0,0,(lm[9].x-lm[0].x)*asp,lm[9].y-lm[0].y];for(const i of[0,5,9,13,17]){c[0]+=lm[i].x*asp/5;c[1]+=lm[i].y/5}return c};
+function applyHands(list){
  const f=IN.face;if(!f||T-IN.lastSeen>1)return;const m=dir(),out=[];
- for(const lm of list){const c={x:0,y:0};for(const i of[0,5,9,13,17]){c.x+=lm[i].x*asp/5;c.y+=lm[i].y/5}
-  const k=300/Math.max(f.w,f.h*.62);let x=(c.x-f.x*asp)*k*m,y=(c.y-f.y)*k-135;
-  let r=Math.atan2((lm[9].x-lm[0].x)*asp*m,-(lm[9].y-lm[0].y));if(Math.abs(r)>1.75)r=0; // never upside down
+ for(const[hx,hy,dx,dy]of list){
+  const k=300/Math.max(f.w,f.h*.62);let x=(hx-f.x)*k*m,y=(hy-f.y)*k-135;
+  let r=Math.atan2(dx*m,-dy);if(Math.abs(r)>1.75)r=0; // never upside down
   out.push({x:clamp(x,-520,520),y:clamp(y,-470,430),r:clamp(r,-1,1),t:T})}
  out.sort((a,b)=>a.x-b.x);
  if(out.length>=2){IN.hand.L=out[0];IN.hand.R=out[1]}
@@ -321,8 +341,70 @@ function track(now){
  if(!stream||!FL||vid.readyState<2||vid.currentTime===lastVT)return;lastVT=vid.currentTime;odd^=1;
  const asp=vid.videoWidth/vid.videoHeight;
  try{const r=FL.detectForVideo(vid,now);
-  if(r.faceLandmarks&&r.faceLandmarks[0]){const s={};(r.faceBlendshapes[0]||{categories:[]}).categories.forEach(c=>s[c.categoryName]=c.score);applyFace(readFace(r.faceLandmarks[0],s,asp),s)}
-  if(HL&&S.hands&&odd)applyHands(HL.detectForVideo(vid,now).landmarks||[],asp)}catch(e){console.warn(e)}}
+  if(r.faceLandmarks&&r.faceLandmarks[0]){const s={};(r.faceBlendshapes[0]||{categories:[]}).categories.forEach(c=>s[c.categoryName]=c.score);const q=readFace(r.faceLandmarks[0],s,asp);PHONE?phoneSend(q,s):applyFace(q,s)}else if(PHONE)phoneSend(null);
+  if(HL&&S.hands&&odd){const h=(HL.detectForVideo(vid,now).landmarks||[]).map(l=>readHand(l,asp));PHONE?phoneHands=h:applyHands(h)}}catch(e){console.warn(e)}}
+
+/* ---------- phone link ----------
+   The phone does the face tracking and sends about 20 numbers a frame straight to this PC (WebRTC).
+   Supabase is only used so the two can find each other, or as a slower backup if the straight link is blocked. */
+const PHONE=(new URLSearchParams(location.search).get('cam')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,6);
+const SB_URL='https://drmettcbcpkoobrpqooz.supabase.co',SB_KEY='sb_publishable_1cOz0XEi5BJ-Q_CJfNi5RA_Vd_Yi3Z5',SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]},SH=['eyeBlinkLeft','eyeBlinkRight','jawOpen','mouthSmileLeft','mouthSmileRight','browDownLeft','browDownRight','browInnerUp'],FK=['yaw','pitch','roll','x','y','h','w'];
+let room=null,roomOk=false,peer=null,dc=null,phoneHands=[];
+const say2=(ev,p)=>{if(roomOk)try{room.send({type:'broadcast',event:ev,payload:p})}catch(e){}};
+async function joinRoom(code,on,state){const{createClient}=await import(SB_LIB);
+ const sb=createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:30},heartbeatIntervalMs:15000},auth:{persistSession:false,autoRefreshToken:false}});
+ room=sb.channel('markcam-'+code,{config:{broadcast:{self:false}}});for(const k in on)room.on('broadcast',{event:k},m=>on[k](m.payload||{}));
+ room.subscribe(s=>{roomOk=s==='SUBSCRIBED';state(roomOk)})}
+const iceDone=p=>new Promise(ok=>{if(p.iceGatheringState==='complete')return ok();const t=setTimeout(ok,2500);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
+
+// PC side
+let pairOn=false,phoneSeen=-9e9,phoneWas=false;
+function phoneTake(d){ // only plain numbers are let in
+ if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){return}}
+ if(d&&d.c){center();return}
+ if(!d||!Array.isArray(d.f)&&d.f!==0)return;phoneSeen=performance.now();if(!d.f)return;
+ const n=d.f.map(Number);if(n.length!==FK.length+SH.length||!n.every(v=>Number.isFinite(v)&&Math.abs(v)<20)||n[5]<.01)return;
+ const q={},s={};FK.forEach((k,i)=>q[k]=n[i]);SH.forEach((k,i)=>s[k]=clamp(n[FK.length+i],0,1));applyFace(q,s);
+ if(S.hands&&Array.isArray(d.h))applyHands(d.h.slice(0,2).filter(h=>Array.isArray(h)&&h.length===4&&h.every(v=>Number.isFinite(v)&&Math.abs(v)<20)))}
+async function onOffer(p){try{if(peer)peer.close();const me=peer=new RTCPeerConnection(ICE);me.ondatachannel=e=>{e.channel.onmessage=m=>phoneTake(m.data)};
+ await me.setRemoteDescription({type:'offer',sdp:String(p.sdp)});await me.setLocalDescription(await me.createAnswer());await iceDone(me);if(peer===me)say2('answer',{id:p.id,sdp:me.localDescription.sdp})}catch(e){console.warn(e)}}
+function pairCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c=S.code;if(!/^[A-Z]{6}$/.test(c||'')){c=Array.from(crypto.getRandomValues(new Uint32Array(6)),v=>A[v%24]).join('');S.code=c;save()}return c}
+const loadJs=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.append(e)});
+async function pairStart(){
+ const box=$('pair'),st=t=>{$('pairSt').textContent=t};if(pairOn){box.classList.toggle('show');return}
+ pairOn=true;box.classList.add('show');const code=pairCode(),url=location.origin+location.pathname.replace(/index\.html$/,'')+'?cam='+code;
+ $('pairUrl').textContent=url.replace(/^https?:\/\//,'');st('Getting ready...');
+ loadJs('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js').then(()=>{const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}).catch(()=>{});
+ try{await joinRoom(code,{offer:onOffer,f:phoneTake,hi:()=>say2('here',{})},ok=>{st(ok?'Point your phone camera at the code, or type that address.':'Link lost. Trying again...');if(ok)say2('here',{})})}
+ catch(e){pairOn=false;st('Could not connect. Check your internet and press the button again.')}
+ if(!pairStart.t)pairStart.t=setInterval(()=>{const on=performance.now()-phoneSeen<1500;if(on===phoneWas)return;phoneWas=on;
+  $('bPhone').textContent=on?'Phone connected':'Use my phone as the camera';$('bPhone').classList.toggle('on',on);$('bPhone').classList.toggle('main',!on);box.classList.toggle('show',!on);
+  if(on){if(stream)camOff();center();say('Phone connected. Look straight at your screen for a second.',3500)}else st('Lost your phone. Open the link on it again.')},300)}
+
+// phone side
+let offerId='',lastSend=0,gotPC=false;
+const rnd=v=>Math.round(v*1e4)/1e4;
+function phoneSend(q,s){const t=performance.now(),open=dc&&dc.readyState==='open';if(t-lastSend<(open?14:80))return;
+ const d=q?{f:[...FK.map(k=>rnd(q[k])),...SH.map(k=>rnd(s[k]||0))],h:phoneHands.map(h=>h.map(rnd))}:{f:0};
+ if(open){lastSend=t;if(dc.bufferedAmount<4e3)dc.send(JSON.stringify(d))}else if(roomOk&&gotPC){lastSend=t;say2('f',d)}}
+async function phoneOffer(){if(peer)peer.close();const me=peer=new RTCPeerConnection(ICE),id=offerId=Math.random().toString(36).slice(2);
+ dc=me.createDataChannel('f',{ordered:false,maxRetransmits:0});dc.onopen=phoneState;dc.onclose=phoneState;
+ await me.setLocalDescription(await me.createOffer());await iceDone(me);if(offerId===id)say2('offer',{id,sdp:me.localDescription.sdp})}
+function phoneState(){const open=dc&&dc.readyState==='open';$('phSt').textContent=!gotPC&&!open?'Finding your PC...':stream&&FL?'Connected. You are Mark now.':'PC found. Press Start.'}
+async function phoneMain(){
+ document.body.classList.add('phone');$('ph').insertBefore(vid,$('phGo'));$('ph').append($('msg'));S.hands=true;
+ $('phCenter').onclick=()=>{if(dc&&dc.readyState==='open')dc.send('{"c":1}');else say2('f',{c:1})};
+ $('phGo').onclick=async()=>{if(stream){camOff();$('phGo').textContent='Start';$('phGo').classList.add('main');$('phCenter').hidden=true;phoneState();return}
+  $('phGo').disabled=true;$('phGo').textContent='Starting...';await camOn();$('phGo').disabled=false;const ok=!!stream;$('phGo').textContent=ok?'Stop':'Start';$('phGo').classList.toggle('main',!ok);$('phCenter').hidden=!ok;if(ok)say('');phoneState();wake()};
+ const wake=async()=>{try{if(stream&&navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();if(stream)vid.play().catch(()=>{})}});
+ const tick=n=>{track(n);requestAnimationFrame(tick)};requestAnimationFrame(tick);
+ try{await joinRoom(PHONE,{here:()=>{const was=gotPC;gotPC=true;phoneState();if(!was||!dc||dc.readyState==='closed')phoneOffer().catch(()=>{})},answer:p=>{if(p.id===offerId&&peer.signalingState==='have-local-offer')peer.setRemoteDescription({type:'answer',sdp:String(p.sdp)}).catch(()=>{})}},ok=>{if(ok)say2('hi',{});phoneState()})}
+ catch(e){$('phSt').textContent='Could not connect. Check your internet and reload.'}
+ // keep looking for the PC, and retry the straight link if it drops
+ setInterval(()=>{const open=dc&&dc.readyState==='open';if(!open&&roomOk){if(!gotPC)say2('hi',{});else if(!dc||peer.connectionState!=='connecting')phoneOffer().catch(()=>{})}},6000);
+ setInterval(()=>{if(!gotPC)say2('hi',{})},1500)}
 
 /* ---------- mic ---------- */
 let AC=null,AN=null,buf=null,mStream=null,floor=.01;
@@ -351,10 +433,10 @@ for(const i in RG)$(i).oninput=e=>{S[RG[i]]=+e.target.value;save()};
 function sync(){for(const i in CH)$(i).checked=S[CH[i]];for(const i in RG)$(i).value=S[RG[i]];[...$('bgs').children].forEach(b=>b.classList.toggle('on',b.dataset.k===S.bg));document.body.style.background=BG[S.bg]}
 const center=()=>{neutral=null;warm=[];if(stream)say('Look straight at your screen for a second.',2000)};
 const clean=on=>{document.body.classList.toggle('clean',on)};
-$('bCam').onclick=()=>stream?camOff():camOn();$('bMic').onclick=()=>IN.micOn?micOff():micOn();
+$('bPhone').onclick=pairStart;$('bCam').onclick=()=>stream?camOff():camOn();$('bMic').onclick=()=>IN.micOn?micOff():micOn();
 $('camSel').onchange=e=>camOn(e.target.value);$('micSel').onchange=e=>micOn(e.target.value);
 $('bCenter').onclick=center;$('bClean').onclick=()=>{clean(true);document.activeElement.blur()};
-$('bPlace').onclick=()=>{S.x=S.y=0;S.size=1;save()};$('bReset').onclick=()=>{S={...DEF};save();sync();setFace('auto');center()};
+$('bPlace').onclick=()=>{S.x=S.y=0;S.size=1;save()};$('bReset').onclick=()=>{S={...DEF,code:S.code};save();sync();setFace('auto');center()};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/SELECT|INPUT/.test(e.target.tagName)&&e.target.type!=='checkbox')return;const k=e.key.toLowerCase();
  if(k==='h')clean(!document.body.classList.contains('clean'));else if(k==='escape')clean(false);else if(k==='c')center();else if(k>='1'&&k<='6')setFace(FACES[k-1][0])});
 let drag=null;
@@ -366,7 +448,7 @@ cv.ondblclick=()=>clean(!document.body.classList.contains('clean'));
 cv.addEventListener('wheel',e=>{e.preventDefault();S.size=clamp(S.size*Math.exp(-e.deltaY*.001),.25,4);save()},{passive:false});
 sync();setFace('auto');
 if(location.hash==='#test')window.T_={IN,S,sp,hands,cur,setFace,readFace,applyFace,applyHands,step,sim:(n,f)=>{for(let i=0;i<n;i++){f&&f(i);update(1/60)}render()},now:()=>T,micOn,camOn};
-if(location.hash!=='#test')raf=requestAnimationFrame(loop);else{previewDraw();render()}
+if(PHONE)phoneMain();else if(location.hash!=='#test')raf=requestAnimationFrame(loop);else{previewDraw();render()}
 </script>
 </body>
 </html>
