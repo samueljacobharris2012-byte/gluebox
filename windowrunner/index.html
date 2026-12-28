@@ -21,7 +21,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .pad{width:104px;height:104px;border-radius:24px;background:var(--y);color:var(--k);border:5px solid var(--k);font-weight:900;font-size:19px;display:grid;place-content:center;justify-items:center;gap:2px}
 .pad svg{width:40px;height:34px}.pad.on{background:#fff;transform:scale(.95)}
 .tip{position:fixed;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);background:var(--k);padding:9px 14px;border-radius:10px;width:max-content;max-width:88vw;text-align:center;transition:opacity .4s;pointer-events:none}
-.mid{display:flex;gap:8px;align-self:flex-end}
+.mid{display:flex;gap:8px;align-self:flex-end}.stack{display:grid;gap:10px;margin-left:auto}
 </style></head><body>
 <video id="vid" playsinline muted autoplay></video>
 <canvas id="c" aria-label="Stickman running over the view"></canvas>
@@ -50,9 +50,11 @@ h1{font-size:clamp(46px,15vw,92px);line-height:.88;font-weight:900;margin:0 0 12
  </div>
  <div class="tip" id="tip" role="status"></div>
  <div class="pads">
-  <button class="pad" id="slide"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="4.5" fill="currentColor" stroke="none"/><path d="M11 15 18 25 36 27M18 25 27 19 30 26M3 32H37"/></svg>Slide</button>
   <div class="mid" id="drawtools" hidden><button class="b" id="undo">Undo</button><button class="b" id="clear">Clear</button></div>
+  <div class="stack">
   <button class="pad" id="jump"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="5" r="4.5" fill="currentColor" stroke="none"/><path d="M22 11 18 20 28 22 27 30M18 20 9 22 4 28M22 12 32 8M21 12 11 10"/></svg>Jump</button>
+  <button class="pad" id="slide"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="4.5" fill="currentColor" stroke="none"/><path d="M11 15 18 25 36 27M18 25 27 19 30 26M3 32H37"/></svg>Slide</button>
+  </div>
  </div>
 </div>
 
