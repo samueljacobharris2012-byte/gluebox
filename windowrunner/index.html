@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Window Runner</title>
-<meta name="claude:search" content="A phone camera game where a stickman does parkour on the scenery outside a car window. You drag him around, draw paths for him to run on, or let him find edges by himself, with jump, flip and slide buttons and sliders for run animation speed, size and jump height. Yellow and black road sign look over a full screen camera view.">
+<meta name="claude:search" content="A phone camera game where a stickman does parkour on the scenery outside a car window. You hold anywhere and slide to move him around, draw paths for him to run on, or let him find edges by himself, with jump, flip and slide buttons and sliders for run animation speed, size and jump height. Yellow and black road sign look over a full screen camera view.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
 <style>
@@ -222,15 +222,17 @@ let started=false,lt=0;
 function frame(n){const dt=Math.min(.04,(n-lt)/1000||0);lt=n;if(!live)scene(dt);if(started&&(S.mode==='auto'||S.sync))look(n);step(dt/2);step(dt/2);draw();requestAnimationFrame(frame)}
 
 /* ---------- controls ---------- */
-const TIPS={drag:'Drag your finger and he goes there',draw:'Draw lines for him to run on. Loops and walls work too',auto:'He looks for edges to run on. Drag to move him sideways'};
+const TIPS={drag:'Hold anywhere and slide to move him',draw:'Draw lines for him to run on. Loops and walls work too',auto:'He looks for edges to run on. Hold and slide to move him sideways'};
 let tipT;const tip=t=>{$('tip').textContent=t;$('tip').style.opacity=1;clearTimeout(tipT);tipT=setTimeout(()=>$('tip').style.opacity=0,3600)};
 function setMode(m){S.mode=m;autoY=null;for(const x of $('modes').children)x.setAttribute('aria-pressed',x.dataset.m===m);$('drawtools').hidden=m!=='draw';tip(TIPS[m]);
  if(P.leap){P.leap=null;P.h=Math.max(0,P.h);P.vh=0}if(m==='draw'){if(paths.length){pi=ps=0;leapTo(paths[0])}}save()}
 $('modes').onclick=e=>e.target.dataset.m&&setMode(e.target.dataset.m);
 let ptr=null;
 cv.onpointerdown=e=>{if(!started||ptr!==null)return;$('panel').hidden=true;$('edit').setAttribute('aria-expanded',false);ptr=e.pointerId;try{cv.setPointerCapture(ptr)}catch(_){}
- if(S.mode==='draw')cur=[{x:e.clientX,y:e.clientY}];else mv(e)};
-const mv=e=>{S.px=clamp(e.clientX/W,.05,.95);if(S.mode==='drag')S.py=clamp(e.clientY/H,.08,.97)};
+ if(S.mode==='draw')cur=[{x:e.clientX,y:e.clientY}];else{lx=e.clientX;ly=e.clientY}};
+// holding anywhere slides him by however far the finger moves, like paper; shifting gy too keeps it from counting as a jump or a drop
+let lx=0,ly=0;const mv=e=>{const x=S.px,y=S.py;S.px=clamp(x+(e.clientX-lx)/W,.05,.95);P.x+=(S.px-x)*W;lx=e.clientX;
+ if(S.mode==='drag'){S.py=clamp(y+(e.clientY-ly)/H,.08,.97);if(gy!==null)gy+=(S.py-y)*H;P.y+=(S.py-y)*H}ly=e.clientY};
 cv.onpointermove=e=>{if(e.pointerId!==ptr)return;if(S.mode==='draw'){if(cur)for(const q of(e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]))cur.push({x:q.clientX,y:q.clientY})}else mv(e)};
 cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId!==ptr)return;ptr=null;if(cur){const s=cur;cur=null;if(mk(s)){const was=paths.length;S.strokes.push(s.filter((_,i)=>i%2===0||i===s.length-1).map(q=>[+(q.x/W).toFixed(4),+(q.y/H).toFixed(4)]));build();if(!was){pi=ps=0;leapTo(paths[0])}}}save()};
 const press=(id,dn,up)=>{const el=$(id);el.onpointerdown=e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('on');dn()};el.onpointerup=el.onpointercancel=()=>{el.classList.remove('on');up?.()};el.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){dn();e.preventDefault();e.stopPropagation()}};el.onkeyup=()=>up?.()};
