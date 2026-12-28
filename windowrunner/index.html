@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Window Runner</title>
-<meta name="claude:search" content="A phone camera game where a stickman does parkour on the scenery outside a car window. You hold anywhere and slide to move him around, draw paths for him to run on, or let him find edges by himself, with jump, flip and slide buttons and sliders for run animation speed, size and jump height. Yellow and black road sign look over a full screen camera view.">
+<meta name="claude:search" content="A phone camera game where a stickman does parkour on the scenery outside a car window. You hold anywhere and slide to move him around, draw paths for him to run on, or let him find edges by himself, with punch, jump and slide buttons that each play one of 5 random animations, and sliders for run animation speed and size. Yellow and black road sign look over a full screen camera view.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
 <style>
@@ -18,9 +18,10 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .seg{display:flex;background:var(--k);border-radius:12px;padding:4px}
 .seg button{min-width:58px;height:44px;padding:0 12px;border-radius:9px}.seg button[aria-pressed=true]{background:var(--y);color:var(--k)}
 .b{background:var(--k);height:52px;padding:0 18px;border-radius:12px}
-.pad{width:104px;height:104px;border-radius:24px;background:var(--y);color:var(--k);border:5px solid var(--k);font-weight:900;font-size:19px;display:grid;place-content:center;justify-items:center;gap:2px}
+.pad{width:98px;height:98px;border-radius:24px;background:var(--y);color:var(--k);border:5px solid var(--k);font-weight:900;font-size:19px;display:grid;place-content:center;justify-items:center;gap:2px}
 .pad svg{width:40px;height:34px}.pad.on{background:#fff;transform:scale(.95)}
 .tip{position:fixed;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);background:var(--k);padding:9px 14px;border-radius:10px;width:max-content;max-width:88vw;text-align:center;transition:opacity .4s;pointer-events:none}
+@media(max-height:480px){.pad{width:88px;height:84px;font-size:17px}.pad svg{width:34px;height:28px}.stack{gap:7px!important}.pads{bottom:max(10px,env(safe-area-inset-bottom))}}
 .mid{display:flex;gap:8px;align-self:flex-end}.stack{display:grid;gap:10px;margin-left:auto}
 </style></head><body>
 <video id="vid" playsinline muted autoplay></video>
@@ -52,6 +53,7 @@ h1{font-size:clamp(46px,15vw,92px);line-height:.88;font-weight:900;margin:0 0 12
  <div class="pads">
   <div class="mid" id="drawtools" hidden><button class="b" id="undo">Undo</button><button class="b" id="clear">Clear</button></div>
   <div class="stack">
+  <button class="pad" id="punch"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="5" r="4.5" fill="currentColor" stroke="none"/><path d="M14 12 12 21 18 25 19 31M12 21 7 26 3 31M14 13 27 12M13 13 9 18 14 18"/><path stroke-width="3" d="M33 12h4M31 6l3-3M31 18l3 3"/></svg>Punch</button>
   <button class="pad" id="jump"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="5" r="4.5" fill="currentColor" stroke="none"/><path d="M22 11 18 20 28 22 27 30M18 20 9 22 4 28M22 12 32 8M21 12 11 10"/></svg>Jump</button>
   <button class="pad" id="slide"><svg viewBox="0 0 40 34" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="4.5" fill="currentColor" stroke="none"/><path d="M11 15 18 25 36 27M18 25 27 19 30 26M3 32H37"/></svg>Slide</button>
   </div>
@@ -62,7 +64,7 @@ h1{font-size:clamp(46px,15vw,92px);line-height:.88;font-weight:900;margin:0 0 12
 #panel{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 62px);width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - 90px);overflow-y:auto;touch-action:pan-y;background:var(--k);border-radius:18px;padding:16px;display:grid;gap:14px;z-index:3}
 #panel label{display:grid;grid-template-columns:1fr auto;gap:2px 8px}#panel output{color:var(--y)}
 #panel input{grid-column:1/-1;width:100%;height:36px;margin:0;accent-color:var(--y);touch-action:pan-x}
-.row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.row button,.two button{height:46px;border-radius:10px;background:#33353d;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:6px}.row button{flex:1 0 28%}.row button,.two button{height:46px;border-radius:10px;background:#33353d;font-size:15px}
 .row button[aria-pressed=true],.two button[aria-pressed=true]{background:var(--y);color:var(--k)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #cols{display:flex;gap:8px;justify-content:space-between}#cols button{width:44px;height:44px;border-radius:50%;border:4px solid var(--k);box-shadow:0 0 0 2px #555}#cols button[aria-pressed=true]{box-shadow:0 0 0 4px var(--y)}
@@ -70,7 +72,6 @@ h1{font-size:clamp(46px,15vw,92px);line-height:.88;font-weight:900;margin:0 0 12
 <section id="panel" aria-label="Edit him" hidden>
  <label>Run speed <output id="o-speed"></output><input type="range" id="speed" min="0" max="3" step="0.05"></label>
  <label>Size <output id="o-size"></output><input type="range" id="size" min="0.06" max="0.5" step="0.01"></label>
- <label>Jump height <output id="o-jump"></output><input type="range" id="jumph" min="0.5" max="3" step="0.1"></label>
  <div class="row" id="styles" role="group" aria-label="Run style"></div>
  <div id="cols" role="group" aria-label="Color"></div>
  <div class="two"><button id="sync">Match car speed</button><button id="turn">Turn around</button></div>
@@ -81,7 +82,7 @@ h1{font-size:clamp(46px,15vw,92px);line-height:.88;font-weight:900;margin:0 0 12
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),vid=$('vid');
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,R=Math.PI/180;
 let W=1,H=1,D=1;
-const S={speed:1,size:.2,jumph:1.2,style:'Normal',col:'#ffffff',sync:false,face:1,mode:'drag',px:.4,py:.62,strokes:[]};
+const S={speed:1,size:.2,style:'Normal',col:'#ffffff',sync:false,face:1,mode:'drag',px:.4,py:.62,strokes:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('window-runner')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('window-runner',JSON.stringify(S))}catch(e){}};
 function fit(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;build()}
@@ -99,23 +100,58 @@ function runPose(p,v){
  let lean=6+8*v,sa=-a*.95-6,sb=-b*.95-6,ea=88,eb=88,hop=.035*amp*Math.max(0,Math.sin(4*Math.PI*p-1.1));
  if(st==='Ninja'){lean=34;sa=-118+3*Math.sin(p*12.6);sb=-108-3*Math.sin(p*12.6);ea=eb=6}
  if(st==='Sneaky'){lean=26;a=a*.7+22;b=b*.7+22;ka=ka*.7+42;kb=kb*.7+42;sa=48+a*.2;sb=62+b*.2;ea=eb=105;hop=0}
+ if(st==='Zombie'){lean=15;a*=.75;b*=.75;ka*=.45;kb*=.45;sa=84+7*Math.sin(p*12.57);sb=98-7*Math.sin(p*12.57);ea=eb=6;hop=0}
  if(st==='Goofy'){lean=-10;a=a*1.35+8;b=b*1.35+8;sa=165+40*Math.sin(p*12.57);sb=165-40*Math.sin(p*12.57);ea=30*Math.sin(p*25);eb=-ea;hop*=2.4}
  return[lean,a,b,ka,kb,sa,sb,ea,eb,Math.max(reach(a,ka),reach(b,kb))+.012+hop]}
-const idle=t=>{const s=Math.sin(t*2.2);return[2+s,7,-8,5,4,8+s*2,-9-s*2,14,16,.494+.004*s]};
+const ST=(l,a,b,ka,kb,...arms)=>[l,a,b,ka,kb,...arms,Math.max(reach(a,ka),reach(b,kb))+.01];
+const IDLES=[t=>{const s=Math.sin(t*2.2);return ST(2+s,7,-8,5,4,8+s*2,-9-s*2,14,16)}, // breathing
+ t=>ST(-4,12+7*Math.max(0,Math.sin(t*9)),-6,4,3,34,28,96,88), // arms crossed, tapping a foot
+ t=>{const s=Math.sin(t*1.6);return ST(-9+7*s,9,-9,3,3,172+10*s,166+10*s,14,-10)}, // big stretch
+ t=>{const s=Math.sin(t*6.5),c=Math.abs(s);return ST(7*s,24*c+8,-12-8*c,46*c,24*c,70+60*s,70-60*s,95,95)}, // dancing
+ t=>{const s=Math.sin(t*4.5);return ST(56+4*s,26,14,42,34,20+3*s,14+3*s,8,8)}]; // out of breath
+const idle=t=>IDLES[P.vi](t);
 const UP=[8,78,-22,84,38,128,-48,28,40,.45],DN=[4,40,4,46,26,104,-96,24,-24,.47],TUCK=[48,118,108,132,126,62,58,72,72,.3],SLD=[-52,86,122,3,106,-58,44,-8,30,.12],LAND=[26,66,30,92,78,40,-60,50,40,.34];
 const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+/* moves: d = seconds, k = [when 0..1, pose, spin]. Every move has 5 versions and never plays the same one twice in a row */
+const CR=[30,64,22,98,86,-50,-62,20,24,.35];
+const MOVES={
+ jump:[{d:.72,k:[[0,CR,0],[.25,UP,0],[.6,DN,0],[.85,LAND,0]]}, // leap
+  {d:.78,k:[[0,CR,0],[.2,UP,0],[.35,TUCK,70],[.68,TUCK,300],[.82,DN,360],[.95,LAND,360]]}, // front flip
+  {d:.82,k:[[0,CR,0],[.2,[-24,14,2,20,30,165,150,8,8,.5],-20],[.42,[-26,60,50,84,76,120,110,30,30,.48],-150],[.7,TUCK,-300],[.84,DN,-360],[.96,LAND,-360]]}, // backflip
+  {d:.76,k:[[0,CR,0],[.3,[10,94,-84,4,6,100,-112,4,-4,.44],0],[.58,[16,97,-88,2,4,92,-104,4,-4,.44],0],[.86,LAND,0]]}, // full split
+  {d:.84,k:[[0,CR,0],[.28,[62,-54,-66,10,26,150,140,6,6,.5],0],[.52,[76,-66,-76,6,12,166,158,4,4,.5],8],[.72,TUCK,110],[.9,LAND,360]]}], // superman into a roll
+ slide:[t=>SLD, // leg out front
+  t=>[-42+3*Math.sin(t*20),24,14,113,103,-72,-96,-14,-10,.262], // on his knees, leaning back
+  t=>[84,-84,-88,4+8*Math.sin(t*18),4-8*Math.sin(t*18),98,90,2,4,.1], // on his belly
+  t=>[-30,88,124,2,112,160,-40,10,-14,.12], // one hand in the air
+  t=>[-86,122+26*Math.sin(t*16),122-26*Math.sin(t*16),60,60,-150,-100,40,20,.075]], // on his back, kicking
+ punch:[{d:.34,k:[[0,[8,46,38,96,104]],[.3,[14,90,30,2,112],1],[.5,[14,89,30,3,112]],[1,[8,46,38,96,104]]]}, // jab: lean, armA, armB, elbowA, elbowB
+  {d:.42,k:[[0,[-6,40,10,104,100]],[.35,[24,34,92,112,2],2],[.55,[24,34,91,112,3]],[1,[8,46,38,96,104]]]}, // cross
+  {d:.46,k:[[0,[26,-24,44,72,104]],[.42,[-14,118,26,54,108],1],[.6,[-16,126,26,48,108]],[1,[8,46,38,96,104]]]}, // uppercut
+  {d:.5,k:[[0,[-16,36,-150,104,-30]],[.45,[32,28,78,112,-6],2],[.62,[36,24,64,112,-4]],[1,[8,46,38,96,104]]]}, // overhand
+  {d:.8,k:[[0,[10,46,38,96,104]],[.14,[14,92,30,2,112],1],[.28,[18,34,94,112,2],2],[.42,[14,86,30,2,112],1],[.56,[18,34,88,112,2],2],[.74,[16,100,34,2,108],1],[1,[8,46,38,96,104]]]}], // flurry
+ roll:[{d:.42,k:[[0,[...TUCK.slice(0,9),.2],0],[1,[...TUCK.slice(0,9),.2],360]]}, // shoulder roll
+  {d:.62,k:[[0,LAND,0],[.2,[34,82,-4,124,88,-70,16,-10,0,.27],0],[.75,[38,84,-4,126,88,-76,16,-12,0,.262],0],[1,LAND,0]]}, // hero landing
+  {d:.62,k:[[0,LAND,0],[.25,[46,60,-30,50,30,120,-120,20,20,.42],0],[.5,[-20,20,-34,20,60,-140,130,10,10,.45],0],[.75,[34,56,-20,50,40,150,-90,20,20,.43],0],[1,LAND,0]]}, // stumble
+  {d:.6,k:[[0,LAND,0],[.15,[0,38,-38,2,2,150,-150,2,2,.47],30],[.9,[0,38,-38,2,2,150,-150,2,2,.47],330],[1,LAND,360]]}, // cartwheel
+  {d:.55,k:[[0,LAND,0],[.2,SLD,0],[.75,SLD,0],[1,LAND,0]]}]}; // slides out of it
+const lastV={},vary=n=>{let v;do v=Math.random()*5|0;while(v===lastV[n]);return lastV[n]=v};
+const play=(m,u)=>{const k=m.k;let i=0;while(i<k.length-2&&u>=k[i+1][0])i++;let q=clamp((u-k[i][0])/(k[i+1][0]-k[i][0]),0,1);if(k===m.k&&k[i][1].length>5&&k[i][2]===k[i+1][2]||k[i][1].length===5)q=q*q*(3-2*q);
+ return{p:mix(k[i][1],k[i+1][1],q),s:(k[i][2]||0)+((k[i+1][2]||0)-(k[i][2]||0))*q,i}};
 
 /* ---------- the runner ---------- */
-const P={x:0,y:0,rot:0,f:1,h:0,vh:0,st:'run',t:0,ph:0,spin:0,spinV:0,jumps:0,from:null,bl:1,pose:idle(0),last:idle(0),fall:0};
+const P={x:0,y:0,rot:0,f:1,h:0,vh:0,st:'run',t:0,ph:0,spin:0,spinV:0,jumps:0,from:null,bl:1,vi:0,v:0,last:IDLES[0](0)};
 let hold=false,anim=1,clock=0,dust=[];
 function go(st){P.from=P.last.slice();P.bl=0;P.st=st;P.t=0}
-function jump(){const B=bodyH(),G=15*B;
- if(P.leap)return void(P.spinV=P.spinV||360/.5);
- if(P.st!=='air'){P.h=Math.max(P.h,0);P.vh=Math.sqrt(2*G*S.jumph*B);P.jumps=1;P.spin=P.spinV=0;go('air');puff(5)}
- else if(P.jumps<2){P.jumps=2;P.vh=Math.sqrt(2*G*S.jumph*.7*B);P.spin=0;P.spinV=360/Math.min(.62,2*P.vh/G*.8);go('air')}}
-function slideOn(){hold=true;if(P.st==='air'&&!P.leap){P.vh=-9*bodyH()}else if(P.st==='run')go('slide')}
+function jump(){ // only plays the animation: he stays where he was put
+ if(P.leap){P.spinV=P.spinV||720;return}if(P.st==='air')return;
+ P.v=vary('jump');P.spin=0;go('jump');puff(4)}
+let pun=null,hits=[];
+function punch(){pun={m:MOVES.punch[vary('punch')],t:0,hit:-1}}
+function slideOn(){hold=true;if(P.st==='air'&&!P.leap){P.vh=-9*bodyH()}else if(P.st!=='slide')startSlide()}
+function startSlide(){P.v=vary('slide');P.spin=0;go('slide')}
 function land(v){const B=bodyH();P.h=0;P.vh=0;P.jumps=0;puff(clamp(v/B,2,9));P.spin=P.spinV=0;
- if(hold)go('slide');else if(v>6.6*B&&anim>.15){go('roll')}else go('land')}
+ if(hold)startSlide();else if(v>6.6*B&&anim>.15){P.v=vary('roll');go('roll')}else go('land')}
 function puff(n){const B=bodyH();for(let i=0;i<n;i++)dust.push({x:P.x-P.f*B*.05,y:P.y,vx:(-P.f*(.4+anim)+Math.random()-.5)*B,vy:-Math.random()*B*.6,t:0,r:B*(.02+Math.random()*.035)})}
 
 /* ---------- drawn paths ---------- */
@@ -164,7 +200,7 @@ function scene(dt){cam+=dt*110*(S.sync?1:Math.max(.25,S.speed));const w=480,h=bg
  b.fillStyle='#f4e9b0';for(let i=Math.floor(cam*1.3/80);i<(cam*1.3+w)/80+1;i++)b.fillRect(i*80-cam*1.3,h*.93,38,4)}
 
 /* ---------- step ---------- */
-let gy=null;
+let gy=null,idleT=5;
 function step(dt){
  const B=bodyH(),G=15*B;clock+=dt;
  let want=S.speed;if(S.sync&&(live||demo)){want=clamp(Math.abs(flow)/(W*.55),0,2.4);if(want<.09)want=0;want*=S.speed;if(S.mode!=='draw'&&Math.abs(flow)>W*.12)S.face=flow<0?1:-1}
@@ -190,23 +226,31 @@ function step(dt){
   else{P.vh-=G*dt;P.h+=P.vh*dt;if(P.vh<=0&&P.h<=0){if(P.h<-.6*B){P.vh=Math.sqrt(2*G*(-P.h+.3*B))}else land(-P.vh)}}}
  if(P.st==='air'){P.spin+=P.spinV*dt;if(P.spinV&&P.spin>=360){P.spin=0;P.spinV=0;P.from=P.last.slice();P.bl=0}}
  if(P.st==='slide'){if(Math.random()<dt*34*Math.min(1.5,anim))puff(1);if(!hold&&P.t>.45)go('run')}
- if(P.st==='roll'){P.spin=Math.min(1,P.t/.42)*360;if(P.t>.42){P.spin=0;go(hold?'slide':'run')}}
+ if(P.st==='roll'||P.st==='jump'){const m=MOVES[P.st][P.v];if(P.t>=m.d){P.spin=0;if(P.st==='jump')puff(4);if(hold)startSlide();else go('run')}}
+ if(pun){pun.t+=dt;if(pun.t>=pun.m.d)pun=null}
+ idleT-=dt;if(idleT<0){idleT=4+Math.random()*3;P.vi=vary('idle');if(P.st==='run'&&anim<.2){P.from=P.last.slice();P.bl=0}}
  if(P.st==='land'&&P.t>.09)go('run');
  const two=Math.floor(P.ph*2);if(two!==P.two){P.two=two;if(P.st==='run'&&anim>.7&&S.style!=='Sneaky')puff(1)}
  let T;if(P.st==='air')T=P.spinV?TUCK:mix(DN,UP,clamp(P.leap?P.vh*.5+.5:P.vh/(5*B)*.5+.5,0,1));
- else if(P.st==='slide')T=SLD;else if(P.st==='roll')T=[...TUCK.slice(0,9),.2];else if(P.st==='land')T=LAND;
+ else if(P.st==='slide')T=MOVES.slide[P.v](P.t);else if(P.st==='roll'||P.st==='jump'){const m=MOVES[P.st][P.v],q=play(m,P.t/m.d);T=q.p;P.spin=q.s}else if(P.st==='land')T=LAND;
  else{const k=clamp(anim/.2,0,1);T=mix(idle(clock),runPose(P.ph,Math.min(1.3,anim)),k)}
  P.last=P.bl<1&&P.from?mix(P.from,T,P.bl*P.bl*(3-2*P.bl)):T;
+ // a punch only takes over his upper body, so he keeps running, sliding or jumping under it
+ if(pun){const u=pun.t/pun.m.d,q=play(pun.m,u),w=Math.min(1,pun.t/.05,(pun.m.d-pun.t)/.1),L=P.last.slice(),full=P.st==='run'||P.st==='land';
+  if(full)L[0]+=(q.p[0]-L[0])*w;for(let i=0;i<4;i++)L[5+i]+=(q.p[1+i]-L[5+i])*w;pun.L=L;
+  const now=pun.m.k.findLastIndex(x=>u>=x[0]);if(now>pun.hit){pun.hit=now;const h=pun.m.k[now][2];if(h)pun.show=h}}
+ for(const h of hits)h.t+=dt/.2;hits=hits.filter(h=>h.t<1);
  for(const q of dust){q.t+=dt/.45;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=1-2*dt}dust=dust.filter(q=>q.t<1)}
 function leapTo(n){const B=bodyH(),q=at(n,0),d=Math.hypot(q.x-P.x,q.y-P.y);if(d<B*.3){P.f=n.f;return}
  P.leap={t:0,d:clamp(.35+d/(B*9),.45,1.1),x:P.x,y:P.y,X:q.x,Y:q.y,r:P.rot,R:q.r,a:B*.7+d*.18};P.f=q.x>=P.x?1:-1;P.spin=0;P.spinV=d>B*2?360/P.leap.d:0;go('air')}
 
 /* ---------- draw ---------- */
 function man(){
- const B=bodyH(),p=P.last,q=(o,l,a)=>({x:o.x+l*Math.sin(a*R),y:o.y+l*Math.cos(a*R)});
+ const B=bodyH(),p=pun?.L||P.last,q=(o,l,a)=>({x:o.x+l*Math.sin(a*R),y:o.y+l*Math.cos(a*R)});
  const hip={x:0,y:-p[9]},neck=q(hip,-LB,-p[0]),sh=q(hip,-LB*.88,-p[0]),head=q(neck,-.1,-p[0]*.6);
  const leg=i=>{const k=q(hip,LT,p[1+i]),a=p[1+i]-p[3+i],f=q(k,LS,a);return[hip,k,f,q(f,.055,a+82)]},arm=i=>{const e=q(sh,LA,p[5+i]);return[sh,e,q(e,LF,p[5+i]+p[7+i])]};
  const lines=[arm(1),leg(1),[hip,neck],leg(0),arm(0)];
+ if(pun?.show){const h=arm(pun.show-1)[2],x=P.f*(h.x+.05)*B,y=h.y*B-P.h,c=Math.cos(P.rot),n=Math.sin(P.rot);if(!P.spin)hits.push({x:P.x+x*c-y*n,y:P.y+x*n+y*c,t:0});pun.show=0}
  const up=P.h;g.save();g.translate(P.x,P.y);g.rotate(P.rot);
  const s=clamp(1-up/(B*3),.25,1);g.fillStyle=`rgba(0,0,0,${.3*s})`;g.beginPath();g.ellipse(0,0,B*.17*s,B*.028*s,0,0,7);g.fill();
  g.translate(0,-up);g.scale(P.f*B,B);if(P.spin){g.translate(0,hip.y);g.rotate(P.spin*R);g.translate(0,-hip.y)}
@@ -219,7 +263,8 @@ function draw(){
  g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);if(!live){g.imageSmoothingQuality='high';g.drawImage(bg,0,0,W,H)}
  if(S.mode==='draw'&&started){const ln=(p,a)=>{g.beginPath();p.forEach((o,i)=>i?g.lineTo(o.x,o.y):g.moveTo(o.x,o.y));g.strokeStyle='#15161a';g.lineWidth=7;g.globalAlpha=a;g.stroke();g.strokeStyle='#ffd21f';g.lineWidth=3;g.stroke();g.globalAlpha=1};g.lineCap=g.lineJoin='round';paths.forEach(p=>ln(p.p,.75));if(cur)ln(cur,1)}
  for(const q of dust){g.fillStyle=`rgba(255,255,255,${.7*(1-q.t)})`;g.beginPath();g.arc(q.x,q.y,q.r*(1+q.t*1.6),0,7);g.fill()}
- man()}
+ man();
+ for(const h of hits){const B=bodyH();g.lineCap='round';for(const[w,c]of[[.034,'#15161a'],[.018,'#ffd21f']]){g.strokeStyle=c;g.lineWidth=B*w*(1-h.t*.6);g.beginPath();for(let i=0;i<7;i++){const a=i*Math.PI*2/7+.3,r0=B*(.05+.08*h.t),r1=B*(.09+.13*h.t);g.moveTo(h.x+Math.cos(a)*r0,h.y+Math.sin(a)*r0);g.lineTo(h.x+Math.cos(a)*r1,h.y+Math.sin(a)*r1)}g.stroke()}}}
 let started=false,lt=0;
 function frame(n){const dt=Math.min(.04,(n-lt)/1000||0);lt=n;if(!live)scene(dt);if(started&&(S.mode==='auto'||S.sync))look(n);step(dt/2);step(dt/2);draw();requestAnimationFrame(frame)}
 
@@ -238,16 +283,16 @@ let lx=0,ly=0;const mv=e=>{const x=S.px,y=S.py;S.px=clamp(x+(e.clientX-lx)/W,.05
 cv.onpointermove=e=>{if(e.pointerId!==ptr)return;if(S.mode==='draw'){if(cur)for(const q of(e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]))cur.push({x:q.clientX,y:q.clientY})}else mv(e)};
 cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId!==ptr)return;ptr=null;if(cur){const s=cur;cur=null;if(mk(s)){const was=paths.length;S.strokes.push(s.filter((_,i)=>i%2===0||i===s.length-1).map(q=>[+(q.x/W).toFixed(4),+(q.y/H).toFixed(4)]));build();if(!was){pi=ps=0;leapTo(paths[0])}}}save()};
 const press=(id,dn,up)=>{const el=$(id);el.onpointerdown=e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('on');dn()};el.onpointerup=el.onpointercancel=()=>{el.classList.remove('on');up?.()};el.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){dn();e.preventDefault();e.stopPropagation()}};el.onkeyup=()=>up?.()};
-press('jump',jump);press('slide',slideOn,()=>hold=false);
-addEventListener('keydown',e=>{if(!started||e.repeat)return;if(e.key===' '||e.key==='ArrowUp')jump();if(e.key==='ArrowDown')slideOn()});addEventListener('keyup',e=>{if(e.key==='ArrowDown')hold=false});
+press('punch',punch);press('jump',jump);press('slide',slideOn,()=>hold=false);
+addEventListener('keydown',e=>{if(!started||e.repeat)return;if(e.key===' '||e.key==='ArrowUp')jump();if(e.key==='ArrowDown')slideOn();if(e.key==='p')punch()});addEventListener('keyup',e=>{if(e.key==='ArrowDown')hold=false});
 const relook=()=>{if(S.mode==='draw'&&!paths.length){P.leap=null}};
 $('undo').onclick=()=>{S.strokes.pop();P.leap=null;P.h=Math.max(0,P.h);pi=ps=0;build();if(paths.length)leapTo(paths[0]);save()};
 $('clear').onclick=()=>{S.strokes=[];S.px=clamp(P.x/W,.1,.9);S.py=clamp(P.y/H,.2,.9);P.leap=null;pi=ps=0;build();save()};
 $('edit').onclick=()=>{const p=$('panel');p.hidden=!p.hidden;$('edit').setAttribute('aria-expanded',!p.hidden)};
-const RG=[['speed','speed',v=>v?v.toFixed(2).replace(/0$/,'')+'x':'Stopped'],['size','size',v=>Math.round(v*500)+'%'],['jumph','jumph',v=>v.toFixed(1)+'x his height']];
-for(const[id,k,f]of RG){const el=$(id),o=$('o-'+(id==='jumph'?'jump':id));el.value=S[k];o.textContent=f(+S[k]);el.oninput=()=>{S[k]=+el.value;o.textContent=f(S[k]);save()}}
+const RG=[['speed','speed',v=>v?v.toFixed(2).replace(/0$/,'')+'x':'Stopped'],['size','size',v=>Math.round(v*500)+'%']];
+for(const[id,k,f]of RG){const el=$(id),o=$('o-'+id);el.value=S[k];o.textContent=f(+S[k]);el.oninput=()=>{S[k]=+el.value;o.textContent=f(S[k]);save()}}
 const pick=(box,list,k,mkb)=>{for(const v of list){const e=document.createElement('button');mkb(e,v);e.onclick=()=>{S[k]=v;P.from=P.last.slice();P.bl=0;up();save()};e.v=v;box.append(e)}const up=()=>{for(const e of box.children)e.setAttribute('aria-pressed',e.v===S[k])};up()};
-pick($('styles'),['Normal','Ninja','Sneaky','Goofy'],'style',(e,v)=>e.textContent=v);
+pick($('styles'),['Normal','Ninja','Sneaky','Goofy','Zombie'],'style',(e,v)=>e.textContent=v);
 pick($('cols'),['#ffffff','#15161a','#ff4438','#ffd21f','#3fd0ff','#ff6ad5'],'col',(e,v)=>{e.style.background=v;e.setAttribute('aria-label',({'#ffffff':'White','#15161a':'Black','#ff4438':'Red','#ffd21f':'Yellow','#3fd0ff':'Blue','#ff6ad5':'Pink'})[v])});
 const sy=()=>$('sync').setAttribute('aria-pressed',S.sync);sy();$('sync').onclick=()=>{S.sync=!S.sync;prof=null;flow=0;sy();save()};
 $('turn').onclick=()=>{if(S.mode==='draw'){S.strokes=S.strokes.map(s=>s.slice().reverse()).reverse();P.leap=null;pi=ps=0;build();if(paths.length)leapTo(paths[0])}else S.face*=-1;save()};
@@ -262,7 +307,7 @@ $('cam').onclick=async()=>{const bt=$('cam');bt.textContent='Opening camera';try
  catch(e){const m=$('err');m.hidden=false;m.textContent=e.name==='NotFoundError'?'No camera was found on this device.':e.name==='NotReadableError'?'Another app is using the camera. Close it and try again.':'The camera is blocked here. If this is open inside the Claude app, open the link in Chrome instead, then tap Allow.'}bt.textContent='Start camera'};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live)vid.play().catch(()=>{})});
 addEventListener('resize',fit);fit();P.x=S.px*W;P.y=S.py*H;
-if(location.hash==='#test')window.T={P,S,setMode,jump,slideOn,get flow(){return flow},get autoY(){return autoY},rel(){hold=false},get anim(){return anim},get leap(){return P.leap}};
+if(location.hash==='#test')window.T={P,MOVES,IDLES,punch,setIdle(i){P.vi=i;idleT=99},setPun(i,u){pun={m:MOVES.punch[i],t:u*MOVES.punch[i].d,hit:-1}},S,setMode,jump,slideOn,get flow(){return flow},get autoY(){return autoY},rel(){hold=false},get anim(){return anim},get leap(){return P.leap}};
 requestAnimationFrame(frame);
 }
 </script></body></html>
