@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Goofcam</title>
+<meta name="description" content="Tons of goofy face filters for your phone camera.">
+<meta name="theme-color" content="#14110d">
+<link rel="icon" href="img/peanut.webp"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="app.webmanifest">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#14110d;color:#fff;font:600 15px/1.3 ui-rounded,"SF Pro Rounded",Nunito,"Google Sans",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button,label.b{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,label:focus-within{outline:3px solid #ffd34d;outline-offset:2px}
+#stage{position:fixed;inset:0;display:grid;place-items:center}
+#out{display:block;touch-action:none}
+.pill{background:rgba(20,17,13,.55);border-radius:99px;padding:10px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#top{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto}
+#name{font-size:17px}
+#side{display:flex;flex-direction:column;gap:10px}
+.ic{width:48px;height:48px;border-radius:50%;background:rgba(20,17,13,.55);display:grid;place-items:center;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ic svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 212px);white-space:nowrap;text-align:center;max-width:94vw}
+#bot{position:fixed;left:0;right:0;bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(20,17,13,.6) 45%)}
+#cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px 14px 4px;touch-action:pan-x}
+#cats::-webkit-scrollbar,#row::-webkit-scrollbar{display:none}
+#cats button{flex:none;padding:10px 14px;border-radius:99px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#cats [aria-pressed=true]{background:#ffd34d;color:#2a1d04;text-shadow:none}
+#rail{position:relative;height:112px}
+#row{display:flex;align-items:center;height:112px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 calc(50vw - 38px);touch-action:pan-x}
+#row button{flex:none;width:76px;height:88px;scroll-snap-align:center;display:grid;place-items:center;border-radius:20px;touch-action:pan-x}
+#row canvas{width:62px;height:62px;border-radius:50%;background:#3b332a;transition:transform .15s;pointer-events:none}
+#row .on canvas{transform:scale(1.13)}
+#ring{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px;border-radius:50%;border:6px solid #fff;pointer-events:none;box-shadow:0 2px 14px rgba(0,0,0,.35);transition:transform .15s,border-color .15s}
+.rec #ring{border-color:#ff4133;transform:scale(1.18)}
+.rec #cats,.rec #side,.rec #top #name{visibility:hidden}
+#time{position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);background:#e0301f;font-variant-numeric:tabular-nums}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#start,#shot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center}
+#start{justify-content:flex-end;gap:12px;padding:0 24px calc(env(safe-area-inset-bottom) + 40px);background:linear-gradient(rgba(20,17,13,0) 45%,rgba(20,17,13,.88) 78%);text-align:center}
+h1{font-size:clamp(46px,15vw,76px);line-height:1;font-weight:800;letter-spacing:-.03em}
+#start p{max-width:34ch;font-weight:500;font-size:16px}
+.go{background:#ffd34d;color:#2a1d04;font-size:19px;font-weight:800;border-radius:99px;padding:17px 34px;min-width:220px}
+.go:disabled{opacity:.6}
+#start small{font-weight:500;color:#d8cfc0}#start a{color:#ffd34d}
+#shot{background:#14110d;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 18px)}
+#shot .v{flex:1;min-height:0;position:relative;width:100%}
+#shot img,#shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#shot .r{position:relative}
+#shot .r{display:flex;gap:10px;padding-top:14px}
+#shot .r button{padding:15px 24px;border-radius:99px;background:#3b332a}#shot .r .y{background:#ffd34d;color:#2a1d04;font-weight:800}
+#mine{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 176px);display:flex;gap:8px;justify-content:center;white-space:nowrap;padding:0 8px}
+#mine button,#mine label{padding:10px 13px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}#mine [aria-pressed=true]{background:#ffd34d;color:#2a1d04}
+#mine input{position:absolute;opacity:0;width:1px;height:1px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="stage"><canvas id="out"></canvas></div>
+<div id="ui" hidden>
+  <div id="top"><div id="name" class="pill" aria-live="polite"></div>
+    <div id="side">
+      <button class="ic" id="flip" aria-label="Flip camera"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></svg></button>
+      <button class="ic" id="shuf" aria-label="Random filter"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="2.8"/></svg></button>
+      <button class="ic" id="vid" aria-label="Record video"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="M15 11l6-4v10l-6-4z"/></svg></button>
+    </div></div>
+  <div id="tip" class="pill" hidden></div>
+  <div id="mine" hidden><label class="pill"><input type="file" id="file" accept="image/*">Pick picture</label><button class="pill" data-m="em">Eyes</button><button class="pill" data-m="emn">+ Nose</button><button class="pill" data-m="f">Full face</button></div>
+  <div id="bot"><div id="cats"></div><div id="rail"><div id="row"></div><div id="ring"></div></div></div>
+  <div id="time" class="pill" hidden>0:00</div>
+</div>
+<div id="start"><h1>Goofcam</h1><p id="msg">Put your eyes and mouth on a peanut. Stretch your face. Go nuts.</p><button class="go" id="go">Turn on camera</button><small>Your camera stays on your phone. Nothing gets uploaded.<br><a href="credits.html">Photo credits</a></small></div>
+<div id="shot" hidden><div class="v" id="sv"></div><div class="r"><button id="sx">Back</button><button id="ss" hidden>Share</button><button class="y" id="sd">Save</button></div></div>
+<div id="flash"></div>
+<script src="engine.js"></script><script src="filters.js"></script><script src="props.js"></script><script src="app.js"></script>
+</body></html>
