@@ -1,5 +1,5 @@
 // You: head, two hands, a body, and everything your hands can grab
-import * as T from 'three';import {G,dyn} from './eng.js';import * as Wd from './world.js';import * as Snd from './sound.js';import * as Fx from './fx.js';import {Gun,DEF} from './guns.js';
+import * as T from 'three';import {G,dyn} from './eng.js';import * as Wd from './world.js';import * as Snd from './sound.js';import * as Fx from './fx.js';import {Gun,DEF} from './guns.js';import * as Dr from './droids.js';
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),q4=()=>new T.Quaternion,cl=(a,b,c)=>a<b?b:a>c?c:a,Y=v(0,1,0),X=v(1,0,0);
 const a=v(),b=v(),c=v(),d=v(),qa=q4(),qb=q4(),m4=new T.Matrix4;
 export const P={base:v(-17.6,0,0),yaw:Math.PI/2*-1,hp:v(0,1.68,0),hq:q4(),head:v(),headQ:q4(),by:0,H:[],guns:[],long:null,cam:v(),camQ:q4(),fl:1,vel:v(),stepD:0,set:null};
@@ -12,12 +12,13 @@ const B0=q4();export const bodyTo=(x,y,z,o)=>o.set(x,y,z).applyQuaternion(B0).ad
 // where each gun lives when you aren't holding it
 function home(g,p,q){if(g.k=='pi'){q.copy(B0).multiply(HPQ);bodyTo(.215,-.80,-.02,p);p.sub(b.copy(g.d.grip).applyQuaternion(q))}else if(g===P.long){q.copy(B0).multiply(SLQ);bodyTo(.12,-.44,-.20,p);p.sub(b.copy(g.d.grip).applyQuaternion(q))}else{q.copy(RKQ);p.set(-21.05,1.035,g.k=='ak'?.55:-.45);qa.setFromAxisAngle(Y,.18);q.premultiply(qa)}}
 const magPos=(h,m,o)=>o.copy(m.h).multiplyScalar(-1).applyQuaternion(h.q).add(h.p);
-function letGo(h,thrown){const o=h.on;h.on=null;if(h.mag){const m=h.mag;h.mag=null;P.S.attach(m.m);Fx.drop({mesh:m.m,mag:m,v:h.vel.clone().multiplyScalar(1.1)})}if(!o)return;const g=o.g;if(o.k=='main'){g.main=null;g.trg=0;Snd.play('cloth',h.p,.5,{wet:0});if(g.off){g.off.on=null;g.off=null}g.slot=0}else if(o.k=='fore')g.off=null;else if(o.k=='pull')g.pulling=null;else if(o.k=='mag'){if(g.slide){if(g.slide.t<.10&&g.slide.t>-1){g.seat(g.slide.m);g.slide=null}else{g.slide.fall=1;g.slide.v=.2}g.slide&&(g.slide.hand=null)}}else if(o.k=='lever')o.L.held=0}
+function letGo(h,thrown){const o=h.on;h.on=null;if(h.mag){const m=h.mag;h.mag=null;P.S.attach(m.m);Fx.drop({mesh:m.m,mag:m,v:h.vel.clone().multiplyScalar(1.1)})}if(!o)return;const g=o.g;if(o.k=='main'){g.main=null;g.trg=0;Snd.play('cloth',h.p,.5,{wet:0});if(g.off){g.off.on=null;g.off=null}g.slot=0}else if(o.k=='fore')g.off=null;else if(o.k=='pull')g.pulling=null;else if(o.k=='mag'){if(g.slide){if(g.slide.t<.10&&g.slide.t>-1){g.seat(g.slide.m);g.slide=null}else{g.slide.fall=1;g.slide.v=.2}g.slide&&(g.slide.hand=null)}}else if(o.k=='lever')o.L.held=0;else if(o.k=='rag')Dr.unpin(o.d,o.q)}
 function grab(h,game){const o=P.H[1-h.side],L=[],add=(p,r,f,s=1)=>{const k=h.p.distanceTo(p)/r*s;if(k<1)L.push([k,f])};
  for(const g of P.guns){const dd=g.d;if(g.main){if(g.main===h)continue;add(g.to(dd.fore,v()),.13,()=>{h.on={k:'fore',g};g.off=h;Snd.play('cloth',h.p,.35,{wet:0})},g.k=='pi'?1.15:1);if(g.mag){const p=v(),q=q4();g.rail(0,p,q);add(g.to(p.add(b.copy(dd.hold).applyQuaternion(q)),v()),.10,()=>{h.on={k:'seat',g,o:g.along(h.p,h.q).t}})}add(g.to(a.copy(dd.pull).setZ(dd.pull.z+(g.k=='ar'?0:g.bolt*dd.bl)),v()),g.k=='pi'?.075:.085,()=>{h.on={k:'pull',g,z:g.inv(h.p,a).z-(g.lock?dd.bl:0)};g.pulling=h;hap(h,.3,20)},g.k=='pi'?.95:.9)}
   else if(!g.main)add(g.to(dd.grip,v()),g.k=='pi'||g===P.long?.19:.24,()=>take(h,g))}
  for(const m of Fx.loose)add(a.copy(m.mag.h).applyQuaternion(m.mesh.quaternion).add(m.mesh.position).clone(),.17,()=>{m.gone=1;P.S.attach(m.mesh);hold(h,m.mag)});
  if(game.lever)add(game.lever.hand,.20,()=>{h.on={k:'lever',L:game.lever};game.lever.held=1});
+ const rg=Dr.near(h.p,.15,game.sand);if(rg)L.push([.45+Math.max(0,rg.l)*3,()=>{h.on={k:'rag',d:rg.d,q:Dr.pin(rg,h.p)};hap(h,.5,30);Snd.play('cloth',h.p,.6,{wet:0,r:.8})}]);
  // magazine pouches: anywhere on your chest or belly
  a.copy(h.p).sub(P.head).applyQuaternion(qa.copy(B0).invert());if(a.y<-.26&&a.y>-.78&&Math.abs(a.x)<.27&&a.z<.06&&a.z>-.36){const g=o.on&&o.on.k=='main'?o.on.g:P.long;L.push([.93,()=>{hold(h,g.newMag());Snd.play('cloth',h.p,.8,{wet:0});hap(h,.5,30)}])}
  L.sort((x,y)=>x[0]-y[0]);if(L.length)L[0][1]()}
@@ -38,6 +39,7 @@ export function hands(dt,game){B0.setFromAxisAngle(Y,P.by);
   else if(o&&o.k=='seat'){const g=o.g,al=g.along(h.p,h.q);if(!g.mag)h.on=null;else if(al.t-o.o>.22){const m=g.mag;g.mag=null;g.slide={m,t:.05,hand:h};h.on={k:'mag',g,o:o.o};Snd.play('magout',g.p,.7,{wet:.2});hap(h,.6,25)}}
   else if(o&&o.k=='mag'){const g=o.g,s=g.slide;if(!s||!g.main)h.on=null;else{const al=g.along(h.p,h.q),t=al.t-o.o*Math.min(1,Math.max(0,1-s.t));const w=cl(t,0,1.3),p0=s.t;s.t+=cl(w-s.t,-dt*9,dt*9);if(Math.abs(s.t-p0)>dt*.5){hap(h,.16,12);if((s.n=(s.n||0)+Math.abs(s.t-p0))>.26){s.n=0;Snd.play('scr',g.p,.35,{v:.2,wet:.05})}}if(s.t<.035&&t<.05&&!s.out){g.seat(s.m);h.on={k:'seat',g,o:Math.min(0,al.t)};hap(h,1,55);ot&&hap(ot,.7,40)}else{if(s.t>.12)s.out=0;if(s.t>1.14||al.lat>.20){g.slide=null;h.on=null;P.S.attach(s.m.m);h.mag=s.m}}}}
   else if(o&&o.k=='pull'){const g=o.g;if(!g.main)letGo(h);else{const z=g.inv(h.p,a).z-o.z,w=cl(z/g.d.pl,0,1),p0=g.pull;g.pull+=cl(w-g.pull,-dt*14,dt*14);if(p0<.86&&g.pull>=.86)hap(h,.9,40);if(z>.17||a.length()>.6&&Math.abs(a.x)>.3)letGo(h)}}
+  else if(o&&o.k=='rag'){if(o.q.gone||!o.d.on)h.on=null;else o.q.p.copy(h.p)}
   else if(o&&o.k=='lever'){o.L.pull(h.p)&&letGo(h);if(h.p.distanceTo(o.L.hand)>.5)h.on===o&&letGo(h)}}
  for(const h of P.H){h.pb[0]=h.b[0];h.pb[1]=h.b[1];h.pb[2]=h.b[2]}}
 // ---------- drawing your body
