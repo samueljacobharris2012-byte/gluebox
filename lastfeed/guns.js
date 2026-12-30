@@ -1,0 +1,40 @@
+// Guns you really handle: magazines slide in by hand, bolts get pulled, rounds get chambered
+import * as T from 'three';import {G,dyn,basic} from './eng.js';import * as Wd from './world.js';import * as Snd from './sound.js';import * as Fx from './fx.js';
+const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),q4=()=>new T.Quaternion,X=v(1,0,0),Y=v(0,1,0),cl=(a,b,c)=>a<b?b:a>c?c:a;
+const rx=a=>q4().setFromAxisAngle(X,a),under=q4().setFromRotationMatrix(new T.Matrix4().makeBasis(v(0,1,0),v(0,0,-1),v(-1,0,0))),dn=v(0,-1,0);
+export const DEF={
+ ar:{name:'Carbine',grip:v(0,-.092,.088),fore:v(0,-.060,-.225),mz:v(0,0,-.480),mag:v(0,-.028,-.030),out:dn.clone(),rail:.088,hold:v(0,-.115,-.016),pull:v(0,.0225,.142),pl:.070,bl:.066,size:30,gap:.077,auto:1,dmg:36,snd:'ar',kp:.017,ky:.007,kz:.016,ej:v(.024,.0,.004),lz:v(-.0385,-.0125,-.340),trig:v(0,-.050,.030),sight:v(0,.0660,.004),lock:1,cs:1,hr:.06},
+ ak:{name:'Surplus rifle',grip:v(0,-.084,.099),fore:v(0,-.018,-.190),fq:q4().setFromAxisAngle(v(0,0,1),.70).multiply(under),mz:v(0,0,-.484),mag:v(0,-.030,-.030),piv:v(0,-.032,-.066),arc:.62,hold:v(0,-.108,-.030),pull:v(.046,.009,-.027),pl:.072,bl:.072,size:30,gap:.1,auto:1,dmg:52,snd:'ak',kp:.027,ky:.011,kz:.024,ej:v(.022,.004,-.012),lz:v(-.0345,.0055,-.245),trig:v(0,-.046,.045),sight:v(0,.0475,-.060),lock:0,cs:.95,hr:.06},
+ pi:{name:'Pistol',grip:v(0,-.062,.045),fore:v(-.010,-.074,.014),fq:q4().setFromAxisAngle(v(0,1,0),-.25),mz:v(0,-.0015,-.112),mag:v(0,-.020,.0345),out:dn.clone().applyQuaternion(rx(-.215)),rail:.080,hold:v(0,-.092,.020),pull:v(0,.0,.055),pl:.036,bl:.036,size:17,gap:.11,auto:0,dmg:40,snd:'pi',kp:.036,ky:.012,kz:.014,ej:v(.014,.006,-.010),lz:v(0,-.0395,-.100),trig:v(0,-.0245,-.006),sight:v(0,.0190,.060),lock:1,cs:.55,hr:.05}};
+const t1=v(),t2=v(),t3=v(),t4=v(),qa=q4(),qb=q4(),m4=new T.Matrix4;
+export class Gun{
+ constructor(k,mdl,mat,S){this.k=k;const d=this.d=DEF[k];this.g=new T.Group;const mk=(n,p)=>{const m=new T.Mesh(mdl[k+'_'+n],mat);if(p)m.position.copy(p);m.frustumCulled=false;this.g.add(m);return m};this.body=mk('body');this.bm=mk('bolt');this.cm=mk('ch');if(k!='ar')this.cm.visible=false;this.tm=mk('trig',d.trig);this.mdl=mdl;this.mat=mat;this.S=S;this.g.matrixAutoUpdate=true;S.add(this.g);this.p=this.g.position;this.q=this.g.quaternion;this.mag=this.newMag();this.slide=null;this.ch='r';this.bolt=0;this.lock=false;this.pull=0;this.back=false;this.cyc=0;this.cool=0;this.rec=[0,0,0,0,0,0];this.main=null;this.off=null;this.auto=d.auto;this.dry=0;this.heat=0;this.shown=-1;this.L0=v(.1,.1,.1);this.L1=v();
+  if(k=='ar'){this.glass=new T.Mesh(new T.PlaneGeometry(.032,.031),basic('void main(){vec3 d=normalize(vW-cameraPosition);vec3 a=d-uFw*dot(d,uFw);float r=length(a)/max(dot(d,uFw),.01);float k=smoothstep(.0062,.0030,r)*3.4+.40*smoothstep(.022,.0,r);gl_FragColor=vec4(mix(vec3(.02,.04,.05),vec3(1.,.09,.04),min(k,1.))*max(1.,k*.6),min(1.,.10+k));}',{u:{uFw:{value:v(0,0,-1)}},head:'uniform vec3 uFw;'}));this.glass.position.set(0,.0665,.008);this.glass.renderOrder=10;this.g.add(this.glass)}}
+ newMag(n){const m=new T.Mesh(this.mdl[this.k+'_mag'],this.mat);m.frustumCulled=false;return{k:this.k,n:n??this.d.size,m,h:this.d.hold}}
+ to(l,o){return o.copy(l).applyQuaternion(this.q).add(this.p)}
+ inv(w,o){return o.copy(w).sub(this.p).applyQuaternion(qa.copy(this.q).invert())}
+ get full(){return this.mag&&!this.slide}
+ // where a magazine sits when it is t of the way out
+ rail(t,p,q){const d=this.d;if(d.piv){q.copy(rx(t*d.arc));p.copy(d.mag).sub(d.piv).applyQuaternion(q).add(d.piv)}else{q.set(0,0,0,1);p.copy(d.mag).addScaledVector(d.out,t*d.rail)}}
+ // how far in is the hand pushing it? 0 = seated, 1 = just touching
+ along(hp,hq){const d=this.d;if(d.piv){const h=this.inv(hp,t1).sub(d.piv),h0=t2.copy(d.mag).add(d.hold).sub(d.piv);const a=Math.atan2(-h.z,-h.y),b=Math.atan2(-h0.z,-h0.y);return{t:(a-b)/d.arc,lat:Math.abs(Math.hypot(h.y,h.z)-Math.hypot(h0.y,h0.z))+Math.abs(h.x)*.7}}const top=t1.copy(d.hold).multiplyScalar(-1).applyQuaternion(hq).add(hp);this.inv(top,t2).sub(d.mag);const s=t2.dot(d.out);return{t:s/d.rail,lat:t2.addScaledVector(d.out,-s).length()}}
+ canTake(hp,hq){const d=this.d,a=this.along(hp,hq);qb.copy(this.q).invert().multiply(hq);t3.set(0,1,0).applyQuaternion(qb);if(d.piv){const lug=t1.copy(d.piv).sub(d.mag).sub(d.hold).applyQuaternion(hq).add(hp);this.inv(lug,t2).sub(d.piv);return t2.length()<.085&&t3.y>.25}return a.t>-.35&&a.t<1.35&&a.lat<.075&&t3.y>.5}
+ seat(m){this.mag=m;this.slide=null;Snd.play('magin',this.p,.9,{wet:.25});this.g.add(m.m);m.m.position.copy(this.d.mag);m.m.quaternion.set(0,0,0,1)}
+ release(vel){if(!this.mag||this.slide)return;const m=this.mag;this.mag=null;this.slide={m,t:0,v:.4,fall:1};Snd.play('magout',this.p,.7,{wet:.2})}
+ chamber(){if(this.full&&this.mag.n>0&&!this.ch){this.mag.n--;this.ch='r'}}
+ slam(){this.lock=false;this.back=true;this.fwd=1}
+ eject(live){this.to(this.d.ej,t1);t2.set(1.5+Math.random()*.8,1.1+Math.random()*.7,.5+Math.random()*.5).multiplyScalar(1.25).applyQuaternion(this.q);Fx.shell(t1,t2,this.d.cs)}
+ // pull the trigger. returns what happened
+ fire(game){const d=this.d;if(this.cool>0||this.pull>.05)return 0;if(this.ch!='r'||this.bolt>.05){if(!this.dry){this.dry=1;Snd.play('click',this.p,.6,{wet:.1});return-1}return 0}
+  this.ch=null;this.cyc=.0001;this.cool=d.gap;this.shotN=(this.shotN||0)+1;const two=this.off?1:0,k=two?1:1.75,r=this.rec;r[3]+=d.kp*k*(17+Math.random()*4);r[4]+=d.ky*k*(Math.random()-.42)*26;r[5]+=d.kz*17*(two?1:1.2);this.heat=Math.min(1,this.heat+.07);
+  const m=this.to(d.mz,v()),f=v(0,0,-1).applyQuaternion(this.q);Fx.fx.mz.position.copy(m);Fx.fx.mz.quaternion.copy(this.q);const s=this.k=='pi'?.7:this.k=='ak'?1.15:.9;Fx.fx.mz.scale.setScalar(s*(.85+Math.random()*.3));Fx.muzzle(Fx.fx.mz,0,Fx.fx.soft);G.uFl.value.copy(m).addScaledVector(f,.12);G.uFlC.value.setRGB(9,5.6,2.6).multiplyScalar(s*Fx.fx.soft);Snd.play(d.snd,m,.95,{v:.03,ref:3});t1.copy(f).multiplyScalar(1.2);Fx.puff(m,t1,.05,.55,.8,[.8,.78,.74],.22);
+  const e=.0016;f.x+=(Math.random()-.5)*e;f.y+=(Math.random()-.5)*e;f.z+=(Math.random()-.5)*e;f.normalize();game.shot(m,f,d);return 1}
+ update(dt){const d=this.d,r=this.rec;this.cool-=dt;for(let n=Math.ceil(dt/.004),h=dt/n,i=0;i<n;i++)for(let k=0;k<3;k++){const K=k==2?420:230,C=k==2?26:20;r[k+3]+=(-K*r[k]-C*r[k+3])*h;r[k]+=r[k+3]*h}
+  // the gun working by itself after a shot
+  if(this.cyc>0){this.cyc+=dt;const L=.058,t=this.cyc/L;if(t>.42&&!this.ejd){this.ejd=1;this.eject()}if(t<.5)this.bolt=Math.sin(Math.min(1,t/.42)*Math.PI/2);else if(this.full&&this.mag.n==0&&d.lock||!this.mag&&0){this.lock=true;this.bolt=1;this.cyc=0;this.ejd=0}else{this.bolt=Math.max(0,1-(t-.5)*2);if(t>=1){this.cyc=0;this.bolt=0;this.ejd=0;this.chamber()}}}
+  else{if(!this.pulling&&this.pull>0)this.pull=Math.max(0,this.pull-dt*17);if(this.pull>.86&&!this.back){this.back=true;Snd.play('back',this.p,.7,{wet:.2});if(this.ch){this.eject(1);this.ch=null}if(this.lock)this.lock=false}
+   if(this.pulling)this.bolt=Math.max(this.lock?1:0,this.pull);else if(this.back&&this.pull<=0||this.fwd){if(!this.fwd&&this.full&&this.mag.n==0&&d.lock){this.lock=true;this.back=false;this.bolt=1}else{this.fwd=0;this.back=false;this.lock=false;this.bolt=0;this.chamber();Snd.play('fwd',this.p,.85,{wet:.25});this.jolt=1}}else if(!this.lock)this.bolt=Math.max(0,Math.min(this.bolt,this.pull));else this.bolt=1}
+  // a magazine dropping free
+  const s=this.slide;if(s){if(s.fall){s.v+=dt*16;s.t+=s.v*dt/.09;if(s.t>=1){this.slide=null;this.rail(1,t1,qb);s.m.m.position.copy(this.to(t1,t2));s.m.m.quaternion.copy(this.q).multiply(qb);this.S.add(s.m.m);t3.set(0,-1.1,0).applyQuaternion(this.q).add(this.vel||t4.set(0,0,0));Fx.drop({mesh:s.m.m,mag:s.m,v:t3.clone()})}}if(this.slide){this.rail(cl(s.t,0,1.15),s.m.m.position,s.m.m.quaternion);if(s.m.m.parent!==this.g)this.g.add(s.m.m)}}
+  this.bm.position.z=this.bolt*d.bl;this.cm.position.z=this.k=='ar'?this.pull*d.pl:0;this.tm.rotation.x=(this.trg||0)*.28;const mg=this.slide?this.slide.m:this.mag;if(this.glass)this.glass.material.uniforms.uFw.value.set(0,0,-1).applyQuaternion(this.q);this.heat*=Math.exp(-dt*.8)}
+}
