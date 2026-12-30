@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Flipside</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="Turn your phone sideways and it's a handheld console with 30 games.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Flipside"><meta name="theme-color" content="#0c0b10">
+<link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&display=swap">
+<style>
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#0c0b10;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0}
+#con{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;font-family:Unbounded,system-ui,sans-serif;--hi:#fff5;--lo:#0006}
+#shell,#trace{position:absolute;inset:0}
+#shell{background:linear-gradient(180deg,var(--c1),var(--c2) 22%,var(--c2) 72%,var(--c3));box-shadow:inset 0 2px 0 var(--hi),inset 0 -5px 9px var(--lo),inset 6px 0 10px -4px var(--hi),inset -6px 0 10px -4px var(--lo)}
+#trace{width:100%;height:100%;opacity:0}.clear #trace{opacity:.55}
+.clear #shell{background:linear-gradient(180deg,color-mix(in srgb,var(--c1) 82%,transparent),color-mix(in srgb,var(--c2) 66%,transparent) 22%,color-mix(in srgb,var(--c3) 74%,transparent))}
+#bez{position:absolute;background:#101015;border-radius:16px 16px 26px 26px;box-shadow:inset 0 0 0 1.5px #2c2c36,inset 0 3px 8px #000,0 1.5px 0 var(--hi),0 -1.5px 0 var(--lo)}
+#s{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;border-radius:3px;background:#000}
+#lcd{position:absolute;pointer-events:none;border-radius:3px;box-shadow:inset 0 0 14px #000a}
+#lcd.on{background-image:linear-gradient(#0003 1px,transparent 1px),linear-gradient(90deg,#0002 1px,transparent 1px)}
+#gl{position:absolute;pointer-events:none;background:linear-gradient(115deg,#ffffff17,#ffffff05 24%,transparent 25%);border-radius:14px}
+#logo{position:absolute;color:#b9b9c6;font-weight:800;letter-spacing:.04em;text-align:center;white-space:nowrap;line-height:1}
+#led{position:absolute;width:6px;height:6px;border-radius:50%;background:#ff4b3e;box-shadow:0 0 7px #ff4b3e}
+.well{position:absolute;border-radius:50%;background:radial-gradient(circle at 50% 42%,#0003,#0001 68%,transparent 70%);box-shadow:inset 0 3px 7px #0005,0 1px 0 var(--hi)}
+#dp{position:absolute;transition:transform 50ms}#dp svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 4px 2px #0007)}
+.bt{position:absolute;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fffc;background:radial-gradient(circle at 36% 28%,color-mix(in srgb,var(--b) 62%,#fff),var(--b) 46%,color-mix(in srgb,var(--b) 74%,#000));box-shadow:0 5px 0 color-mix(in srgb,var(--b) 48%,#000),0 8px 9px #0007,inset 0 -3px 5px #0003;transition:transform 40ms,box-shadow 40ms}
+.bt.on{transform:translateY(4px);box-shadow:0 1px 0 color-mix(in srgb,var(--b) 48%,#000),0 2px 4px #0007,inset 0 3px 7px #0005}
+.pl{position:absolute;border-radius:99px;background:linear-gradient(#5a5a66,#33333c);box-shadow:0 3px 0 #1b1b21,0 5px 6px #0006,inset 0 1px 0 #fff4}.pl.on{transform:translateY(2px);box-shadow:0 1px 0 #1b1b21}
+.pt{position:absolute;text-align:center;font-weight:600;color:var(--tx);white-space:nowrap;line-height:1}
+#sp{position:absolute}
+</style></head><body>
+<div id="con"><svg id="trace" preserveAspectRatio="none"></svg><div id="shell"></div>
+<div id="bez"></div><canvas id="s" width="240" height="160" aria-label="Game screen"></canvas><div id="lcd"></div><div id="gl"></div><div id="logo">FLIPSIDE</div><div id="led"></div>
+<div class="well" id="w1"></div><div class="well" id="w2"></div>
+<div id="dp"><svg viewBox="0 0 100 100"><defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4a55"/><stop offset="1" stop-color="#26262d"/></linearGradient></defs><path d="M39 2h22a5 5 0 0 1 5 5v27h27a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H66v27a5 5 0 0 1-5 5H39a5 5 0 0 1-5-5V66H7a5 5 0 0 1-5-5V39a5 5 0 0 1 5-5h27V7a5 5 0 0 1 5-5z" fill="url(#dg)" stroke="#17171c" stroke-width="1.5"/><path d="M39 4h22M4 38v0M96 38v0" stroke="#fff3" stroke-width="1.5" stroke-linecap="round"/><circle cx="50" cy="50" r="10" fill="#1f1f25"/><circle cx="50" cy="51" r="9" fill="#33333c"/><path d="M50 11l7 10H43zM50 89l7-10H43zM11 50l10-7v14zM89 50l-10-7v14z" fill="#17171c"/></svg></div>
+<div class="bt" id="bb">B</div><div class="bt" id="ba">A</div>
+<div class="pl" id="hm"></div><div class="pt" id="hmt">HOME</div><div class="pl" id="st"></div><div class="pt" id="stt">START</div><svg id="sp" viewBox="0 0 60 30"></svg>
+</div>
+<script src="core.js?v=1"></script><script src="g1.js?v=1"></script><script src="g2.js?v=1"></script><script src="g3.js?v=1"></script><script src="g4.js?v=1"></script><script>boot()</script></body></html>
